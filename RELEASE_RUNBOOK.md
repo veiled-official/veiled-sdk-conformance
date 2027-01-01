@@ -2,6 +2,10 @@
 
 This procedure prepares public artifacts from the reviewed SDK release PRs. No registry publication is implied by a green pull request.
 
+## Preflight
+
+Run `node test/release-preflight.mjs` with an authenticated GitHub CLI before reviewing candidates. It compares all open SDK PR heads with the pinned commits, checks reported CI and merge conflicts, and detects existing version tags. It exits nonzero on errors. This check does not verify registry credentials or authorize a release.
+
 ## Before releasing
 
 1. Review and merge each SDK PR listed in [RELEASE_MATRIX.md](RELEASE_MATRIX.md). Record the resulting merge commits.
