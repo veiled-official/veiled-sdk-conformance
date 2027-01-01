@@ -64,12 +64,29 @@ set_target_properties(probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${temp.replaceA
     await fs.copyFile(new URL('./probes/GatewayContract.kt', import.meta.url), path.join(temp, 'src/main/kotlin/GatewayContract.kt'));
     const src = path.join(sdkDir, 'src/main/kotlin').replaceAll('\\', '/').replaceAll('"', '\\"');
     await fs.writeFile(path.join(temp, 'settings.gradle.kts'), 'rootProject.name = "veiled-probe"\n');
-    await fs.writeFile(path.join(temp, 'build.gradle.kts'), `plugins { kotlin("jvm") version "2.3.20"; application }\nrepositories { mavenCentral() }\nkotlin { jvmToolchain(21); sourceSets["main"].kotlin.srcDir("${src}") }\napplication { mainClass.set("KotlinProbeKt") }\n`);
+    let dependency = `kotlin { jvmToolchain(21); sourceSets["main"].kotlin.srcDir("${src}") }`;
+    let repositories = 'mavenCentral()';
+    if (process.env.SDK_PACKAGED === '1') {
+      const repo = path.join(temp, 'maven');
+      await run(process.env.GRADLE || 'gradle', ['publishToMavenLocal', '--no-daemon',
+        '-Dmaven.repo.local=' + repo], { cwd: sdkDir, timeout: 300000 });
+      dependency = 'kotlin { jvmToolchain(21) }\n dependencies { implementation("lol.veiled:veiled-kt:1.0.0") }';
+      repositories = `maven { url = uri(${JSON.stringify(repo.replaceAll('\\', '/'))}) }; mavenCentral()`;
+    }
+    await fs.writeFile(path.join(temp, 'build.gradle.kts'), `plugins { kotlin("jvm") version "2.3.20"; application }\nrepositories { ${repositories} }\n${dependency}\napplication { mainClass.set("KotlinProbeKt") }\n`);
     return ['--no-daemon', '-p', temp, 'run'];
   }
   if (probe.prepare === 'maven') {
+    let classpath = temp;
+    if (process.env.SDK_PACKAGED === '1') {
+      await run('mvn', ['-B', '-ntp', 'clean', 'package'], { cwd: sdkDir, timeout: 300000 });
+      classpath = path.join(sdkDir, 'target/veiled-java-1.0.0.jar');
+      await fs.access(classpath);
+      await run('javac', ['-cp', classpath, '-d', temp, file], { cwd: sdkDir, timeout: 180000 });
+      return ['--class-path', [temp, classpath].join(path.delimiter), 'JavaProbe'];
+    }
     await run('javac', ['-d', temp, '-sourcepath', path.join(sdkDir, 'src/main/java'), file], { cwd: sdkDir, timeout: 180000 });
-    return ['--class-path', temp, 'JavaProbe'];
+    return ['--class-path', classpath, 'JavaProbe'];
   }
   if (probe.prepare === 'cargo') {
     await fs.mkdir(path.join(temp, 'src'));
