@@ -87,3 +87,42 @@ test('gateway rejects stale resume and duplicate identify', { timeout: 10000 }, 
     await server.stop();
   }
 });
+import { createInflate } from 'node:zlib';
+
+test('compressed gateway frames remain separate during a burst', { timeout: 10000 }, async () => {
+  const server = createConformanceServer();
+  const { gatewayUrl } = await server.start();
+  const socket = new WebSocket(gatewayUrl);
+  socket.binaryType = 'arraybuffer';
+  const inflate = createInflate();
+  let chunks = [];
+  inflate.on('data', chunk => chunks.push(chunk));
+  const messages = [];
+  const complete = new Promise((resolve, reject) => {
+    inflate.on('error', reject);
+    socket.addEventListener('error', reject);
+    socket.addEventListener('message', event => {
+      inflate.write(Buffer.from(event.data));
+      inflate.flush(() => {
+        try {
+          const frame = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          chunks = [];
+          messages.push(frame.op);
+          if (frame.op === 10) {
+            socket.send(JSON.stringify({ op: 2, d: { token: '100001.test-secret', intents: 1, properties: {} } }));
+            socket.send(JSON.stringify({ op: 1, d: null }));
+          }
+          if (messages.length === 3) resolve();
+        } catch (error) { reject(error); }
+      });
+    });
+  });
+  try {
+    await complete;
+    assert.deepEqual(messages, [10, 0, 11]);
+  } finally {
+    socket.close();
+    inflate.destroy();
+    await server.stop();
+  }
+});
