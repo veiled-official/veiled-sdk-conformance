@@ -1,9 +1,13 @@
 <?php
 declare(strict_types=1);
 
-require getenv('SDK_DIR') . '/src/RestException.php';
+if (getenv('SDK_PACKAGED') === '1') {
+    require getenv('SDK_PACKAGE_DIR') . '/vendor/autoload.php';
+} else {
+    require getenv('SDK_DIR') . '/src/RestException.php';
 require getenv('SDK_DIR') . '/src/RestClient.php';
-require getenv('SDK_DIR') . '/src/GatewayClient.php';
+    require getenv('SDK_DIR') . '/src/GatewayClient.php';
+}
 
 $api = new Veiled\RestClient(getenv('BOT_TOKEN'), getenv('SERVER_URL') . '/api/v10');
 if ($api->getCurrentUser()['id'] !== '100001') throw new RuntimeException('get me');

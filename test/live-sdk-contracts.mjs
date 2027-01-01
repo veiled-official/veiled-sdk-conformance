@@ -29,6 +29,34 @@ const names = process.env.SDK_NAMES?.split(',');
 const required = process.env.REQUIRE_LIVE_SDK === '1';
 
 async function prepare(probe, sdkDir, file, temp) {
+  if (process.env.SDK_PACKAGED === '1' && probe.file === 'ruby.rb') {
+    const gems = path.join(temp, 'gems');
+    await fs.mkdir(gems);
+    await run('gem', ['build', 'veiled.gemspec', '--output', path.join(temp, 'veiled.gem')], { cwd: sdkDir, timeout: 180000 });
+    await run('gem', ['install', '--local', '--no-document', '--install-dir', gems, path.join(temp, 'veiled.gem')], { timeout: 180000 });
+    return { executable: 'ruby', args: ['-I', path.join(gems, 'gems/veiled-0.2.0/lib'), file] };
+  }
+  if (process.env.SDK_PACKAGED === '1' && probe.file === 'php.php') {
+    const archive = path.join(temp, 'source.tar');
+    const source = path.join(temp, 'source');
+    await fs.mkdir(source);
+    await run('git', ['archive', '--format=tar', '-o', archive, 'HEAD'], { cwd: sdkDir });
+    await run('tar', ['-xf', archive, '-C', source]);
+    await run('composer', ['install', '--no-interaction', '--no-dev'], { cwd: source, timeout: 180000 });
+    return { executable: 'php', args: [file], packageDir: source };
+  }
+  if (process.env.SDK_PACKAGED === '1' && probe.file === 'go.go') {
+    const proxy = path.join(temp, 'proxy');
+    const module = 'github.com/veiled-official/veiled.go';
+    const versions = path.join(proxy, module, '@v');
+    await fs.mkdir(versions, { recursive: true });
+    await run('git', ['archive', '--format=zip', '--prefix=' + module + '@v0.1.0/',
+      '-o', path.join(versions, 'v0.1.0.zip'), 'HEAD'], { cwd: sdkDir });
+    await fs.copyFile(path.join(sdkDir, 'go.mod'), path.join(versions, 'v0.1.0.mod'));
+    await fs.writeFile(path.join(versions, 'v0.1.0.info'), JSON.stringify({ Version: 'v0.1.0', Time: '2026-01-01T00:00:00Z' }));
+    await fs.writeFile(path.join(temp, 'go.mod'), 'module contract-probe\n\ngo 1.23\n\nrequire ' + module + ' v0.1.0\n');
+    return { executable: 'go', args: ['-C', temp, 'run', '-mod=mod', file], goProxy: proxy };
+  }
   if (probe.prepare === 'native') {
     const cpp = probe.command === 'g++';
     const sources = cpp ? ['rest.cpp', 'gateway.cpp', 'ed25519.cpp'] : ['veiled.c', 'gateway.c', 'ed25519.c', 'compat_concord.c'];
@@ -153,7 +181,11 @@ for (const sdk of matrix.filter((entry) => entry.probe && (!names || names.inclu
         timeout: 600000,
         maxBuffer: 4 * 1024 * 1024,
         env: {
-          ...process.env, SDK_DIR: sdkDir, SERVER_URL: `http://127.0.0.1:${port}`,
+          ...process.env, SDK_DIR: sdkDir,
+          ...(prepared.packageDir ? { SDK_PACKAGE_DIR: prepared.packageDir } : {}),
+          ...(prepared.goProxy ? { GOPROXY: 'file://' + prepared.goProxy, GOSUMDB: 'off',
+            GOMODCACHE: path.join(temp, 'go-mod-cache') } : {}),
+          SERVER_URL: `http://127.0.0.1:${port}`,
           ...(probe.prepare === 'dotnet' ? { DOTNET_ROLL_FORWARD: 'Major',
             ...(process.env.SDK_PACKAGED === '1' ? { NUGET_PACKAGES: path.join(temp, 'nuget-packages') } : {}) } : {}),
           ...(probe.prepare === 'cargo' ? { CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR || path.join(temp, 'target'), CARGO_PROFILE_DEV_DEBUG: '0' } : {}),

@@ -1,4 +1,4 @@
-require File.join(ENV.fetch('SDK_DIR'), 'lib/veiled')
+require ENV['SDK_PACKAGED'] == '1' ? 'veiled' : File.join(ENV.fetch('SDK_DIR'), 'lib/veiled')
 
 api = Veiled::RestClient.new(ENV.fetch('BOT_TOKEN'), api_base: ENV.fetch('SERVER_URL') + '/api/v10')
 raise 'get me' unless api.get_current_user.fetch('id') == '100001'
