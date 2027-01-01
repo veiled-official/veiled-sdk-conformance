@@ -9,7 +9,7 @@ jobs:
         with:
           node-version: 22
       - run: node --test test/verify-registry.test.mjs test/check-release-source.test.mjs
-      - run: node --test test/self-test.mjs
+      - run: node --test test/self-test.mjs test/gateway-contract.test.mjs
       - run: node test/sdk-pin.mjs
       - run: node --test test/repository-matrix.mjs
       - run: node --test test/live-sdk-contracts.mjs
