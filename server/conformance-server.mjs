@@ -279,6 +279,7 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
 
     const deflater = useZlib ? zlib.createDeflate() : null;
     function writeWsFrame(opcode, payloadBuf) {
+      if (socket.destroyed || socket.writableEnded) return;
       const len = payloadBuf.length;
       let header;
       if (len < 126) {
@@ -424,6 +425,7 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
         }
       }
     });
+    socket.on('error', () => socket.destroy());
     socket.on('close', () => deflater?.destroy());
   });
 
