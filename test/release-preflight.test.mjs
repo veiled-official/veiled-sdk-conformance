@@ -15,7 +15,8 @@ test('preflight detects stale heads, failed checks, conflicts and existing tags'
 });
 
 test('preflight reads paginated tags and propagates API errors', async () => {
-  const api = async (_, args) => ({ stdout: args[0] === 'pr' ? JSON.stringify(pr) : 'v1.2.3\n' });
-  assert.deepEqual((await preflight(sdk, api)).problems, []);
+  const candidate = { name: 'veiled.c', repo: 'veiled-official/veiled.c', sha: 'abc', pr: 1 };
+  const api = async (_, args) => ({ stdout: args[0] === 'pr' ? JSON.stringify(pr) : 'v0.1.0\nother-tag\n' });
+  assert.deepEqual((await preflight(candidate, api)).problems, ['Tag already exists: v0.1.0']);
   await assert.rejects(preflight(sdk, async () => { throw Error('offline'); }));
 });
