@@ -297,20 +297,31 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
       socket.write(Buffer.concat([header, payloadBuf]));
     }
 
-    function sendGateway(obj) {
-      const json = JSON.stringify(obj);
+    const outgoing = [];
+    let compressing = false;
+    function flushGateway() {
+      if (compressing || !outgoing.length || socket.destroyed) return;
+      const json = outgoing.shift();
       if (!deflater) {
         writeWsFrame(0x1, Buffer.from(json, 'utf8'));
+        flushGateway();
         return;
       }
+      compressing = true;
       const chunks = [];
-      const onData = (c) => chunks.push(c);
-      deflater.on('data', onData);
+      const collect = chunk => chunks.push(chunk);
+      deflater.on('data', collect);
       deflater.write(Buffer.from(json, 'utf8'));
       deflater.flush(zlib.constants.Z_SYNC_FLUSH, () => {
-        deflater.off('data', onData);
-        writeWsFrame(0x2, Buffer.concat(chunks));
+        deflater.off('data', collect);
+        compressing = false;
+        if (!socket.destroyed) writeWsFrame(0x2, Buffer.concat(chunks));
+        flushGateway();
       });
+    }
+    function sendGateway(obj) {
+      outgoing.push(JSON.stringify(obj));
+      flushGateway();
     }
 
     record(useZlib ? 'gateway_zlib_stream' : 'gateway_json');
