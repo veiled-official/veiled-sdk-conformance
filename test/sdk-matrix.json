@@ -1,5 +1,5 @@
 [
-  {"name":"veiled.js","repo":"veiled-official/veiled.js","sha":"011f07d88b32d9be6e7bd6967d4165e5eb30545b","pr":3,"globs":["package.json","src"],"probe":"javascript"},
+  {"name":"veiled.js","repo":"veiled-official/veiled.js","sha":"0d808d27981ab9eb91ea93f5f82f7002cd3db3f9","pr":3,"globs":["package.json","src"],"probe":"javascript"},
   {"name":"veiled.py","repo":"veiled-official/veiled.py","sha":"cdbe2c9ed1b9a3dafec83efd9d53f2da2ce7df29","pr":3,"globs":["pyproject.toml","src"],"probe":"python"},
   {"name":"veiled.rs","repo":"veiled-official/veiled.rs","sha":"3cde867e34848e813b26dd8a978e5bc5f1679eaa","pr":1,"globs":["Cargo.toml","src"],"probe":"rust"},
   {"name":"Veiled.Net","repo":"veiled-official/Veiled.Net","sha":"b8756df9b30b988c4a5983c75de6eee9b6124228","pr":2,"globs":["*.sln","src"],"probe":"dotnet"},
