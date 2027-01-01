@@ -10,6 +10,7 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
   let seq = 0;
   let nextSession = 0;
   const gatewaySessions = new Map();
+  const gatewaySockets = new Set();
 
   const state = {
     botUser: { id: '100001', username: 'veiled_test_bot', discriminator: '0', bot: true, avatar: null },
@@ -262,6 +263,8 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
   });
 
   server.on('upgrade', (req, socket) => {
+    gatewaySockets.add(socket);
+    socket.on('close', () => gatewaySockets.delete(socket));
     const key = req.headers['sec-websocket-key'];
     if (!key) { socket.destroy(); return; }
     const url = new URL(req.url || '/', 'http://127.0.0.1');
@@ -427,6 +430,7 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
       };
     },
     async stop() {
+      for (const socket of gatewaySockets) socket.destroy();
       await new Promise((resolve) => server.close(resolve));
     },
   };
