@@ -40,6 +40,7 @@ async function prepare(probe, sdkDir, file, temp) {
   if (probe.prepare === 'kotlin') {
     await fs.mkdir(path.join(temp, 'src/main/kotlin'), { recursive: true });
     await fs.copyFile(file, path.join(temp, 'src/main/kotlin/KotlinProbe.kt'));
+    await fs.copyFile(new URL('./probes/GatewayContract.kt', import.meta.url), path.join(temp, 'src/main/kotlin/GatewayContract.kt'));
     const src = path.join(sdkDir, 'src/main/kotlin').replaceAll('\\', '/').replaceAll('"', '\\"');
     await fs.writeFile(path.join(temp, 'settings.gradle.kts'), 'rootProject.name = "veiled-probe"\n');
     await fs.writeFile(path.join(temp, 'build.gradle.kts'), `plugins { kotlin("jvm") version "2.3.20"; application }\nrepositories { mavenCentral() }\nkotlin { jvmToolchain(21); sourceSets["main"].kotlin.srcDir("${src}") }\napplication { mainClass.set("KotlinProbeKt") }\n`);
@@ -108,7 +109,7 @@ for (const sdk of matrix.filter((entry) => entry.probe && (!names || names.inclu
       for (const scenario of ['auth', 'unauthorized', 'get_me', 'create_message', 'edit_message', 'delete_message', 'rate_limit_retry']) {
         assert.ok(server.hits.has(scenario), `${sdk.name} did not exercise ${scenario}`);
       }
-      if (['go', 'java', 'dotnet'].includes(sdk.probe)) {
+      if (['go', 'java', 'dotnet', 'php', 'ruby', 'kotlin', 'elixir'].includes(sdk.probe)) {
         for (const scenario of ['gateway_zlib_stream', 'gateway_identify', 'gateway_heartbeat', 'gateway_resume']) {
           assert.ok(server.hits.has(scenario), `${sdk.name} did not exercise ${scenario}`);
         }
