@@ -10,3 +10,74 @@ jobs:
           node-version: 22
       - run: node --test test/self-test.mjs
       - run: node --test test/repository-matrix.mjs
+      - run: node --test test/live-sdk-contracts.mjs
+  live-sdk:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [veiled.js, veiled.py, veiled.rs, Veiled.Net, veiled-java, veiled.go, veiled.cpp, veiled.c, veiled-php, veiled.rb, veiled.kt, veiled_ex]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: veiled-official/${{ matrix.sdk }}
+          path: sdks/${{ matrix.sdk }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        if: matrix.sdk == 'veiled.py'
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@v5
+        if: matrix.sdk == 'veiled.go'
+        with:
+          go-version: '1.23'
+          cache: false
+      - uses: shivammathur/setup-php@v2
+        if: matrix.sdk == 'veiled-php'
+        with:
+          php-version: '8.3'
+      - uses: ruby/setup-ruby@v1
+        if: matrix.sdk == 'veiled.rb'
+        with:
+          ruby-version: '3.3'
+      - uses: erlef/setup-beam@v1
+        if: matrix.sdk == 'veiled_ex'
+        with:
+          elixir-version: '1.17'
+          otp-version: '27'
+      - uses: actions/setup-java@v4
+        if: matrix.sdk == 'veiled-java' || matrix.sdk == 'veiled.kt'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        if: matrix.sdk == 'veiled.kt'
+        with:
+          gradle-version: '8.14'
+      - uses: actions/setup-dotnet@v4
+        if: matrix.sdk == 'Veiled.Net'
+        with:
+          dotnet-version: '8.0.x'
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.sdk == 'veiled.rs'
+      - name: Install native dependencies
+        if: matrix.sdk == 'veiled.c' || matrix.sdk == 'veiled.cpp'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libssl-dev zlib1g-dev
+      - name: Build JavaScript SDK
+        if: matrix.sdk == 'veiled.js'
+        working-directory: sdks/veiled.js
+        run: npm ci && npm run build
+      - name: Install Python SDK
+        if: matrix.sdk == 'veiled.py'
+        working-directory: sdks/veiled.py
+        run: python -m pip install .
+      - name: Run live SDK contract
+        env:
+          SDK_ROOT: ${{ github.workspace }}/sdks
+          SDK_NAMES: ${{ matrix.sdk }}
+        run: |
+          git -C "sdks/${SDK_NAMES}" rev-parse HEAD
+          node --test test/live-sdk-contracts.mjs

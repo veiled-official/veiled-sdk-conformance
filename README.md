@@ -1,16 +1,22 @@
 # veiled-sdk-conformance
 
-Shared OpenAPI 3.1 + Gateway v10 conformance harness for all 12 official Veiled Bot SDKs (`veiled-official/*`).
+Shared OpenAPI 3.1 and Gateway v10 specifications and executable SDK smoke contracts for the 12 official Veiled Bot SDKs (`veiled-official/*`).
 
 ## Contents
 - `spec/bot-v10.openapi.json` — Live Veiled REST v10 OpenAPI 3.1 specification (95 paths, 162 operations).
 - `spec/gateway-v10.schema.json` — Canonical Raw Gateway v10 opcodes, close codes, intents, and dispatch events.
 - `server/conformance-server.mjs` — Zero-dependency Node 22 REST v10 + Raw Gateway v10 (`json` & `zlib-stream`) conformance server.
 - `test/repository-matrix.mjs` — Verifies all twelve official SDK repositories and their declared source layouts from clean shallow clones.
+- `test/live-sdk-contracts.mjs` and `test/probes/` — Load or compile each SDK and exercise authenticated current-user lookup, message create/edit/delete, 429 retry and unauthorized error handling against a fresh server. The Go probe also checks compressed Gateway identify, heartbeat acknowledgement and resume.
 
 ## Run
 ```bash
 node --test test/self-test.mjs
 PORT=4910 node server/conformance-server.mjs
 node --test test/repository-matrix.mjs
+SDK_ROOT=/path/to/sdk-checkouts node --test test/live-sdk-contracts.mjs
 ```
+
+Name each checkout as in `test/sdk-matrix.json`. Build JavaScript with `npm ci && npm run build` and install Python with `python -m pip install .` in the environment used by the runner. Other probes require Go, Rust, .NET 8, JDK 21, C/C++ compilers with libcurl/OpenSSL/zlib development headers, PHP 8.3, Ruby 3.3, Gradle 8.14 with JDK 21, and Elixir 1.17. `SDK_NAMES` selects a comma-separated subset. Without `SDK_ROOT`, live cases are explicitly skipped. Set `CARGO_TARGET_DIR` to reuse a Rust build cache.
+
+CI runs live probes in separate language jobs against checked-out default branches. These smoke contracts do not establish exhaustive REST, Gateway, interaction, voice or Discord migration parity. Repository layout checks and each SDK's own suite provide separate evidence.

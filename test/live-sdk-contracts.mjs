@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { createConformanceServer } from '../server/conformance-server.mjs';
+
+const run = promisify(execFile);
+const matrix = JSON.parse(await fs.readFile(new URL('./sdk-matrix.json', import.meta.url), 'utf8'));
+const probes = {
+  javascript: { command: process.execPath, file: 'javascript.mjs' },
+  python: { command: process.env.PYTHON || 'python', file: 'python.py' },
+  go: { command: 'go', file: 'go.go', args: ['run'] },
+  php: { command: 'php', file: 'php.php' },
+  ruby: { command: 'ruby', file: 'ruby.rb' },
+  elixir: { command: 'mix', file: 'elixir.exs', args: ['run', '--no-start'] },
+  java: { command: 'java', file: 'JavaProbe.java', prepare: 'maven' },
+  rust: { command: 'cargo', file: 'rust.rs', prepare: 'cargo' },
+  dotnet: { command: 'dotnet', file: 'dotnet.cs', prepare: 'dotnet' },
+  cpp: { command: 'g++', file: 'cpp.cpp', prepare: 'native' },
+  c: { command: 'gcc', file: 'c.c', prepare: 'native' },
+  kotlin: { command: process.env.GRADLE || 'gradle', file: 'KotlinProbe.kt', prepare: 'kotlin' },
+};
+const root = process.env.SDK_ROOT;
+const names = process.env.SDK_NAMES?.split(',');
+
+async function prepare(probe, sdkDir, file, temp) {
+  if (probe.prepare === 'native') {
+    const cpp = probe.command === 'g++';
+    const sources = cpp ? ['rest.cpp', 'gateway.cpp', 'ed25519.cpp'] : ['veiled.c', 'gateway.c', 'ed25519.c', 'compat_concord.c'];
+    const binary = path.join(temp, 'probe');
+    await run(probe.command, [cpp ? '-std=c++20' : '-std=c11', '-I', path.join(sdkDir, 'include'),
+      ...sources.map((source) => path.join(sdkDir, 'src', source)), file, '-lcurl', '-lz', '-lcrypto', '-lm', '-pthread', '-o', binary], { timeout: 180000 });
+    return { executable: binary, args: [] };
+  }
+  if (probe.prepare === 'kotlin') {
+    await fs.mkdir(path.join(temp, 'src/main/kotlin'), { recursive: true });
+    await fs.copyFile(file, path.join(temp, 'src/main/kotlin/KotlinProbe.kt'));
+    const src = path.join(sdkDir, 'src/main/kotlin').replaceAll('\\', '/').replaceAll('"', '\\"');
+    await fs.writeFile(path.join(temp, 'settings.gradle.kts'), 'rootProject.name = "veiled-probe"\n');
+    await fs.writeFile(path.join(temp, 'build.gradle.kts'), `plugins { kotlin("jvm") version "2.3.20"; application }\nrepositories { mavenCentral() }\nkotlin { jvmToolchain(21); sourceSets["main"].kotlin.srcDir("${src}") }\napplication { mainClass.set("KotlinProbeKt") }\n`);
+    return ['--no-daemon', '-p', temp, 'run'];
+  }
+  if (probe.prepare === 'maven') {
+    await run('javac', ['-d', temp, '-sourcepath', path.join(sdkDir, 'src/main/java'), file], { cwd: sdkDir, timeout: 180000 });
+    return ['--class-path', temp, 'JavaProbe'];
+  }
+  if (probe.prepare === 'cargo') {
+    await fs.mkdir(path.join(temp, 'src'));
+    await fs.copyFile(file, path.join(temp, 'src/main.rs'));
+    await fs.writeFile(path.join(temp, 'Cargo.toml'), `[package]\nname = "veiled-contract-probe"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nveiled-rs = { path = ${JSON.stringify(sdkDir)} }\nreqwest = "0.12"\nserde_json = "1"\ntokio = { version = "1", features = ["macros", "rt-multi-thread"] }\n`);
+    return ['run', '--quiet', '--manifest-path', path.join(temp, 'Cargo.toml')];
+  }
+  if (probe.prepare === 'dotnet') {
+    await fs.copyFile(file, path.join(temp, 'Program.cs'));
+    const project = path.join(sdkDir, 'src/Veiled.Net/Veiled.Net.csproj').replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+    await fs.writeFile(path.join(temp, 'probe.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><ProjectReference Include="${project}" /></ItemGroup></Project>`);
+    return ['run', '--project', path.join(temp, 'probe.csproj')];
+  }
+  return [...(probe.args || []), file];
+}
+
+test('every declared live probe has an implementation', () => {
+  assert.equal(matrix.length, 12);
+  assert.ok(matrix.every((sdk) => sdk.probe), 'Every SDK must declare a live probe');
+  if (names) for (const name of names) assert.ok(matrix.some((sdk) => sdk.name === name && sdk.probe), `No live probe for ${name}`);
+  for (const sdk of matrix.filter((entry) => entry.probe)) assert.ok(probes[sdk.probe], sdk.name);
+  assert.equal(new Set(matrix.filter((entry) => entry.probe).map((entry) => entry.probe)).size,
+    matrix.filter((entry) => entry.probe).length);
+});
+
+for (const sdk of matrix.filter((entry) => entry.probe && (!names || names.includes(entry.name)))) {
+  test(`live SDK contract: ${sdk.name}`, { skip: !root && 'Set SDK_ROOT to the directory containing SDK checkouts' }, async () => {
+    const sdkDir = path.resolve(root, sdk.name);
+    await fs.access(sdkDir);
+    const probe = probes[sdk.probe];
+    const token = '100000001.abcdefghijklmnopqrstuvwxyz';
+    const server = createConformanceServer({ token });
+    const { baseUrl, port } = await server.start();
+    const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'veiled-probe-'));
+    try {
+      const file = fileURLToPath(new URL(`./probes/${probe.file}`, import.meta.url));
+      const prepared = await prepare(probe, sdkDir, file, temp);
+      const command = Array.isArray(prepared) ? probe.command : prepared.executable;
+      const args = Array.isArray(prepared) ? prepared : prepared.args;
+      const shellCommand = process.platform === 'win32' && /\.bat$/i.test(command);
+      await run(shellCommand ? 'cmd.exe' : command, shellCommand ? ['/d', '/c', command, ...args] : args, {
+        cwd: sdkDir,
+        timeout: 600000,
+        maxBuffer: 4 * 1024 * 1024,
+        env: {
+          ...process.env, SDK_DIR: sdkDir, SERVER_URL: `http://127.0.0.1:${port}`,
+          ...(probe.prepare === 'dotnet' ? { DOTNET_ROLL_FORWARD: 'Major' } : {}),
+          ...(probe.prepare === 'cargo' ? { CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR || path.join(temp, 'target'), CARGO_PROFILE_DEV_DEBUG: '0' } : {}),
+          GATEWAY_URL: `ws://127.0.0.1:${port}/?v=10&encoding=json&compress=zlib-stream`, BOT_TOKEN: token,
+          PYTHONPATH: [path.join(sdkDir, 'src'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
+        },
+      });
+      assert.ok(baseUrl.endsWith('/api/v10'));
+      for (const scenario of ['auth', 'get_me', 'create_message', 'edit_message', 'delete_message', 'rate_limit_retry']) {
+        assert.ok(server.hits.has(scenario), `${sdk.name} did not exercise ${scenario}`);
+      }
+      if (sdk.probe === 'go') {
+        for (const scenario of ['gateway_zlib_stream', 'gateway_identify', 'gateway_heartbeat', 'gateway_resume']) {
+          assert.ok(server.hits.has(scenario), `${sdk.name} did not exercise ${scenario}`);
+        }
+      }
+    } finally {
+      await server.stop();
+      await fs.rm(temp, { recursive: true, force: true });
+    }
+  });
+}

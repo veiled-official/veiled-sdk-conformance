@@ -16,3 +16,5 @@
 | Elixir | Source archive | GitHub Releases | `GITHUB_TOKEN` | `mix compile --warnings-as-errors && mix test` |
 
 Every release must be created from a version tag, attach the declared artifacts, and retain the successful CI run for the tagged commit.
+
+Shared CI runs live REST smoke contracts for each SDK. Go additionally exercises compressed Gateway identify, heartbeat acknowledgement and resume. Full Gateway, interaction, voice, migration and endpoint parity require additional tests.

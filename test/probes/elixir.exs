@@ -1,0 +1,8 @@
+api = Veiled.REST.new(System.fetch_env!("BOT_TOKEN"), base_url: System.fetch_env!("SERVER_URL") <> "/api/v10")
+{:ok, %{"id" => "100001"}} = Veiled.REST.get_current_user(api)
+{:ok, %{"id" => id}} = Veiled.REST.create_message(api, "400001", %{"content" => "contract"})
+{:ok, %{"content" => "edited"}} = Veiled.REST.edit_message(api, "400001", id, %{"content" => "edited"})
+{:ok, _} = Veiled.REST.delete_message(api, "400001", id)
+{:ok, %{"ok" => true}} = Veiled.REST.request(api, :get, "/test/ratelimit")
+bad = Veiled.REST.new("bad-token", base_url: System.fetch_env!("SERVER_URL") <> "/api/v10")
+{:error, %Veiled.REST.Error{status: 401}} = Veiled.REST.get_current_user(bad)
