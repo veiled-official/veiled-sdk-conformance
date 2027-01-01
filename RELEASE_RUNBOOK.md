@@ -73,3 +73,11 @@ It installs each exact target from its public distribution in a clean temporary
 directory on Linux. The workflow also runs weekly and will fail until the
 planned versions are available. Presence is verified separately using the editor
 installation commands above. Check the run for each SDK before announcing it.
+
+## Guide verification
+
+Run `node test/verify-guides.mjs` to check the public guide URLs and page titles
+for all twelve SDKs. The command exits nonzero for missing or unexpected pages.
+The last audit found two available guides and ten missing Pages deployments.
+Enable GitHub Actions Pages hosting and run each repository's Guide workflow
+after the reviewed changes reach its default branch, then repeat the check.
