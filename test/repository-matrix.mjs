@@ -9,6 +9,12 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 const matrix = JSON.parse(await fs.readFile(new URL('./sdk-matrix.json', import.meta.url), 'utf8'));
 
+test('release matrix declares twelve distinct official SDK repositories', () => {
+  assert.equal(matrix.length, 12);
+  assert.equal(new Set(matrix.map((sdk) => sdk.repo)).size, 12);
+  assert.ok(matrix.every((sdk) => sdk.repo.startsWith('veiled-official/')));
+});
+
 test('all official SDK repositories expose their declared source layout', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'veiled-sdk-matrix-'));
   try {
