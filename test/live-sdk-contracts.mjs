@@ -8,7 +8,17 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createConformanceServer } from '../server/conformance-server.mjs';
 
-const run = promisify(execFile);
+const exec = promisify(execFile);
+
+async function run(...args) {
+  try {
+    return await exec(...args);
+  } catch (error) {
+    const output = [error.stdout, error.stderr].filter(Boolean).join('\n').slice(-12000);
+    if (output) error.message += '\n' + output;
+    throw error;
+  }
+}
 const matrix = JSON.parse(await fs.readFile(new URL('./sdk-matrix.json', import.meta.url), 'utf8'));
 const probes = {
   javascript: { command: process.execPath, file: 'javascript.mjs' },
