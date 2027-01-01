@@ -5,7 +5,7 @@ if (getenv('SDK_PACKAGED') === '1') {
     require getenv('SDK_PACKAGE_DIR') . '/vendor/autoload.php';
 } else {
     require getenv('SDK_DIR') . '/src/RestException.php';
-require getenv('SDK_DIR') . '/src/RestClient.php';
+    require getenv('SDK_DIR') . '/src/RestClient.php';
     require getenv('SDK_DIR') . '/src/GatewayClient.php';
 }
 
