@@ -51,7 +51,9 @@ async function prepare(probe, sdkDir, file, temp) {
     await fs.mkdir(unpack);
     const contents = path.join(temp, 'hex-contents');
     await fs.mkdir(contents);
-    await run('tar', ['-xf', path.join(source, 'veiled-0.2.0.tar'), '-C', contents]);
+    const tarFile = (await fs.readdir(source)).find((name) => /^veiled-.*\.tar$/.test(name));
+    assert.ok(tarFile, 'expected mix hex.build to produce a veiled-*.tar archive');
+    await run('tar', ['-xf', path.join(source, tarFile), '-C', contents]);
     await run('tar', ['-xzf', path.join(contents, 'contents.tar.gz'), '-C', unpack]);
     const project = path.join(temp, 'project');
     await fs.mkdir(project);
@@ -67,7 +69,9 @@ end
     await fs.mkdir(gems);
     await run('gem', ['build', 'veiled.gemspec', '--output', path.join(temp, 'veiled.gem')], { cwd: sdkDir, timeout: 180000 });
     await run('gem', ['install', '--local', '--no-document', '--install-dir', gems, path.join(temp, 'veiled.gem')], { timeout: 180000 });
-    return { executable: 'ruby', args: ['-I', path.join(gems, 'gems/veiled-0.2.0/lib'), file] };
+    const gemDir = (await fs.readdir(path.join(gems, 'gems'))).find((name) => name.startsWith('veiled-'));
+    assert.ok(gemDir, 'expected gem install to produce a veiled-* directory');
+    return { executable: 'ruby', args: ['-I', path.join(gems, 'gems', gemDir, 'lib'), file] };
   }
   if (process.env.SDK_PACKAGED === '1' && probe.file === 'php.php') {
     const archive = path.join(temp, 'source.tar');
