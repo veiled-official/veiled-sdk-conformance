@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 const require = createRequire(path.join(process.env.SDK_DIR, 'package.json'));
 const { Server } = require('socket.io');
-const { Client, Events, GatewayIntentBits } = await import(pathToFileURL(path.join(process.env.SDK_DIR, 'dist/index.js')));
+const { Client, Events, GatewayIntentBits } = await import(pathToFileURL(path.join(process.env.SDK_PACKAGE_DIR || process.env.SDK_DIR, 'dist/index.js')));
 const server = createServer((request, response) => {
   response.setHeader('content-type', 'application/json');
   if (request.url === '/api/v1/bots/@me') {

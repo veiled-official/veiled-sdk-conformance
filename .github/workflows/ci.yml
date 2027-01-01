@@ -85,16 +85,24 @@ jobs:
       - name: Build JavaScript SDK
         if: matrix.sdk == 'veiled.js'
         working-directory: sdks/veiled.js
-        run: npm ci && npm run build
+        run: |
+          npm ci
+          npm run build
+          npm pack --pack-destination "$RUNNER_TEMP"
+          npm install --prefix "$RUNNER_TEMP/veiled-npm-probe" "$RUNNER_TEMP"/veiled-org-js-*.tgz
+          echo "SDK_PACKAGE_DIR=$RUNNER_TEMP/veiled-npm-probe/node_modules/@veiled-org/js" >> "$GITHUB_ENV"
       - name: Install Python SDK
         if: matrix.sdk == 'veiled.py'
         working-directory: sdks/veiled.py
-        run: python -m pip install . "discord.py==2.6.4"
+        run: |
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/veiled-wheels" .
+          python -m pip install "$RUNNER_TEMP"/veiled-wheels/*.whl "discord.py==2.6.4"
       - name: Run live SDK contract
         env:
           SDK_ROOT: ${{ github.workspace }}/sdks
           SDK_NAMES: ${{ matrix.sdk }}
           REQUIRE_LIVE_SDK: '1'
+          SDK_PACKAGED: '1'
         run: |
           sha=$(git -C "sdks/${SDK_NAMES}" rev-parse HEAD)
           echo "Tested ${SDK_NAMES} at ${sha} against conformance ${GITHUB_SHA}" | tee -a "$GITHUB_STEP_SUMMARY"

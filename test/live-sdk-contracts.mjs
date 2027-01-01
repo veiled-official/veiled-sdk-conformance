@@ -102,7 +102,8 @@ for (const sdk of matrix.filter((entry) => entry.probe && (!names || names.inclu
           ...(probe.prepare === 'dotnet' ? { DOTNET_ROLL_FORWARD: 'Major' } : {}),
           ...(probe.prepare === 'cargo' ? { CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR || path.join(temp, 'target'), CARGO_PROFILE_DEV_DEBUG: '0' } : {}),
           GATEWAY_URL: `ws://127.0.0.1:${port}/?v=10&encoding=json&compress=zlib-stream`, BOT_TOKEN: token,
-          PYTHONPATH: [path.join(sdkDir, 'src'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
+          PYTHONPATH: process.env.SDK_PACKAGED === '1' ? '' :
+            [path.join(sdkDir, 'src'), process.env.PYTHONPATH].filter(Boolean).join(path.delimiter),
         },
       });
       assert.ok(baseUrl.endsWith('/api/v10'));

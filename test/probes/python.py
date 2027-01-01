@@ -4,6 +4,12 @@ import os
 from veiled.compat import VeiledV10Client, patch_discord_py
 from veiled.errors import HTTPException
 
+if os.environ.get('SDK_PACKAGED') == '1':
+    import pathlib
+    import veiled
+
+    assert not pathlib.Path(veiled.__file__).resolve().is_relative_to(pathlib.Path(os.environ['SDK_DIR']).resolve())
+
 
 async def main() -> None:
     async with VeiledV10Client(os.environ['BOT_TOKEN'], base_url=os.environ['SERVER_URL'] + '/api/v10') as client:

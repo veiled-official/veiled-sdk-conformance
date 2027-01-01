@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-const { REST, VeiledApiError } = await import(pathToFileURL(path.join(process.env.SDK_DIR, 'dist/index.js')));
+const { REST, VeiledApiError } = await import(pathToFileURL(path.join(process.env.SDK_PACKAGE_DIR || process.env.SDK_DIR, 'dist/index.js')));
 const rest = new REST({ apiUrl: process.env.SERVER_URL }).setToken(process.env.BOT_TOKEN);
 const me = await rest.get('api/v10/users/@me');
 assert.equal(me.id, '100001');
