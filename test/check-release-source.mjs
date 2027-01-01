@@ -39,13 +39,28 @@ export async function checkSource(sdk, root) {
     'veiled.kt': ['build.gradle.kts', /^version\s*=\s*"([^"]+)"/m],
     'veiled_ex': ['mix.exs', /@version\s*"([^"]+)"/],
   };
+  const identities = {
+    'veiled.js': async () => JSON.parse(await read('package.json')).name,
+    'veiled.py': async () => await match('pyproject.toml', /^name\s*=\s*"([^"]+)"/m),
+    'veiled.rs': async () => await match('Cargo.toml', /^name\s*=\s*"([^"]+)"/m),
+    'Veiled.Net': async () => 'veiled.net',
+    'veiled-java': async () => (await match('pom.xml', /<groupId>([^<]+)<\/groupId>/)) + ':' + (await match('pom.xml', /<artifactId>([^<]+)<\/artifactId>/)),
+    'veiled.rb': async () => await match('veiled.gemspec', /spec\.name\s*=\s*"([^"]+)"/),
+    'veiled.kt': async () => (await match('build.gradle.kts', /^group\s*=\s*"([^"]+)"/m)) + ':' + (await match('build.gradle.kts', /artifactId\s*=\s*"([^"]+)"/)),
+    'veiled_ex': async () => await match('mix.exs', /name:\s*"([^"]+)"/),
+  };
   const spec = specs[sdk];
   assert.ok(spec && expected.length, 'Missing source specification or target for ' + sdk);
+  const identity = await identities[sdk]();
+  assert.equal(expected[0].package, identity, sdk + ': registry package differs from source');
   const version = await match(...spec);
   for (const target of expected) assert.equal(target.version, version, sdk + ': registry version differs from source');
   if (sdk === 'Veiled.Net') {
     const compat = await match('compat/Veiled.Net.DiscordCompat/Veiled.Net.DiscordCompat.csproj', /<Version>([^<]+)<\/Version>/);
     assert.equal(compat, version, 'NuGet package versions differ');
+    const packageId = async (file, fallback) => (await read(file)).match(/<PackageId>([^<]+)<\/PackageId>/)?.[1] ?? fallback;
+    assert.equal((await packageId('src/Veiled.Net/Veiled.Net.csproj', 'Veiled.Net')).toLowerCase(), expected[0].package);
+    assert.equal((await packageId('compat/Veiled.Net.DiscordCompat/Veiled.Net.DiscordCompat.csproj', 'Veiled.Net.DiscordCompat')).toLowerCase(), targets.find(t => t.sdk === 'Veiled.Net.DiscordCompat').package);
   }
 }
 
