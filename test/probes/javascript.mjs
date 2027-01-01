@@ -13,3 +13,5 @@ assert.equal(await rest.delete(`api/v10/channels/400001/messages/${message.id}`)
 assert.deepEqual(await rest.get('api/v10/test/ratelimit'), { ok: true });
 rest.setToken('100000002.abcdefghijklmnopqrstuvwxyz');
 await assert.rejects(rest.get('api/v10/users/@me'), (error) => error instanceof VeiledApiError && error.status === 401);
+
+await import('./javascript-gateway.mjs');

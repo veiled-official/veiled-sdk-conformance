@@ -1,6 +1,6 @@
 use reqwest::Method;
 use serde_json::{json, Value};
-use veiled_rs::{VeiledConfig, VeiledError, VeiledRestClient};
+use veiled_rs::{opcode, VeiledConfig, VeiledError, VeiledGatewayClient, VeiledRestClient};
 
 #[tokio::main]
 async fn main() {
@@ -15,4 +15,27 @@ async fn main() {
     assert_eq!(result["ok"], true);
     let bad = VeiledRestClient::from_config(VeiledConfig::new("bad-token").with_api_base(base));
     assert!(matches!(bad.get_current_user().await, Err(VeiledError::Api { status: 401, .. })));
+    let mut gateway = VeiledGatewayClient::connect(
+        &std::env::var("GATEWAY_URL").unwrap(),
+        std::env::var("BOT_TOKEN").unwrap(),
+        1,
+    ).await.unwrap();
+    assert_eq!(gateway.next_payload().await.unwrap().unwrap().op, opcode::HELLO);
+    gateway.identify().await.unwrap();
+    let ready = gateway.next_payload().await.unwrap().unwrap();
+    assert_eq!(ready.t.as_deref(), Some("READY"));
+    let session = gateway.session_id().unwrap().to_owned();
+    let sequence = gateway.last_sequence().unwrap();
+    gateway.send_heartbeat().await.unwrap();
+    assert_eq!(gateway.next_payload().await.unwrap().unwrap().op, opcode::HEARTBEAT_ACK);
+    gateway.close().await.unwrap();
+    let mut gateway = VeiledGatewayClient::connect(
+        &std::env::var("GATEWAY_URL").unwrap(),
+        std::env::var("BOT_TOKEN").unwrap(),
+        1,
+    ).await.unwrap();
+    assert_eq!(gateway.next_payload().await.unwrap().unwrap().op, opcode::HELLO);
+    gateway.resume(&session, sequence).await.unwrap();
+    assert_eq!(gateway.next_payload().await.unwrap().unwrap().t.as_deref(), Some("RESUMED"));
+    gateway.close().await.unwrap();
 }

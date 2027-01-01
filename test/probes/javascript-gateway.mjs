@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+
+const require = createRequire(path.join(process.env.SDK_DIR, 'package.json'));
+const { Server } = require('socket.io');
+const { Client, Events, GatewayIntentBits } = await import(pathToFileURL(path.join(process.env.SDK_DIR, 'dist/index.js')));
+const server = createServer((request, response) => {
+  response.setHeader('content-type', 'application/json');
+  if (request.url === '/api/v1/bots/@me') {
+    response.end(JSON.stringify({ user: { id: '100001', username: 'contract', isBot: true }, application: { id: '100001', name: 'contract' } }));
+  } else if (request.url === '/api/v1/bots/@me/rooms') {
+    response.end(JSON.stringify({ rooms: [] }));
+  } else {
+    response.statusCode = 404;
+    response.end('{}');
+  }
+});
+const io = new Server(server);
+const connections = [];
+const acknowledgements = [];
+const intents = GatewayIntentBits.Rooms | GatewayIntentBits.Messages;
+io.use((socket, next) => {
+  const auth = socket.handshake.auth;
+  if (auth.token !== `Bot ${process.env.BOT_TOKEN}` || auth.intents !== intents || JSON.stringify(auth.shard) !== '[0,1]') {
+    return next(new Error('Invalid gateway identify'));
+  }
+  next();
+});
+io.on('connection', (socket) => {
+  connections.push(socket);
+  socket.on('gateway:ack', (data, callback) => {
+    acknowledgements.push(data.eventId);
+    callback({ success: true });
+  });
+});
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const address = server.address();
+const url = `http://127.0.0.1:${address.port}`;
+const client = new Client({ apiUrl: url, gatewayUrl: url, intents });
+const deadline = AbortSignal.timeout(20000);
+try {
+  await client.login(process.env.BOT_TOKEN);
+  assert.equal(client.isReady(), true);
+  assert.equal(connections.length, 1);
+  const raw = once(client, Events.Raw, { signal: deadline });
+  connections[0].emit('CONTRACT_EVENT', { gateway_event_id: 'event-1', gateway_event_replayed: true });
+  assert.equal((await raw)[0].event, 'CONTRACT_EVENT');
+  for (let i = 0; i < 200 && !acknowledgements.includes('event-1'); i++) await delay(10);
+  assert.deepEqual(acknowledgements, ['event-1']);
+  const resumed = once(client, Events.ShardResume, { signal: deadline });
+  connections[0].conn.close();
+  await resumed;
+  assert.equal(connections.length, 2);
+  connections[1].emit('CONTRACT_EVENT', { gateway_event_id: 'event-2', gateway_event_replayed: true });
+  for (let i = 0; i < 200 && !acknowledgements.includes('event-2'); i++) await delay(10);
+  assert.deepEqual(acknowledgements, ['event-1', 'event-2']);
+} finally {
+  client.destroy();
+  await new Promise((resolve) => io.close(resolve));
+}
