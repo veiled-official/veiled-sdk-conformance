@@ -51,3 +51,14 @@ Veiled Presence 0.1.3 is distributed separately through GitHub Releases, VS Code
 See [Packagist setup](https://packagist.org/about) for registration and webhook configuration.
 
 For C/C++ releases, download the versioned archive and SHA256SUMS.txt from GitHub, verify the checksum, extract into a temporary prefix, and compile a consumer with find_package(veiled CONFIG REQUIRED). For Presence, install the versioned extension in an isolated editor profile and verify its listed version.
+
+## Review-only release plans
+
+Run `node test/release-plan.mjs [SDK]` after merging and repinning the reviewed
+merge commits. The command only prints proposed commands and never executes them.
+It refuses open PRs, unpinned merge commits, changed default-branch heads and
+existing tags. Re-run conformance CI and confirm registry credentials and ownership
+before manually executing any printed command. These commands publish publicly
+and require explicit release approval. The planner does not verify credentials,
+registry availability, CI completion or package contents. Run the preflight and
+registry checks separately. The tag push uses a lightweight tag.
