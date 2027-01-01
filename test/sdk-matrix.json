@@ -2,13 +2,13 @@
   {"name":"veiled.js","repo":"veiled-official/veiled.js","sha":"1e48af8b7c31eae5b9ef07e796c656c2a937907a","pr":3,"globs":["package.json","src"],"probe":"javascript"},
   {"name":"veiled.py","repo":"veiled-official/veiled.py","sha":"cdbe2c9ed1b9a3dafec83efd9d53f2da2ce7df29","pr":3,"globs":["pyproject.toml","src"],"probe":"python"},
   {"name":"veiled.rs","repo":"veiled-official/veiled.rs","sha":"3cde867e34848e813b26dd8a978e5bc5f1679eaa","pr":1,"globs":["Cargo.toml","src"],"probe":"rust"},
-  {"name":"Veiled.Net","repo":"veiled-official/Veiled.Net","sha":"7646bf9f6dde713a7f6557233d3b2e3de4bae2f0","pr":2,"globs":["*.sln","src"],"probe":"dotnet"},
+  {"name":"Veiled.Net","repo":"veiled-official/Veiled.Net","sha":"f87cc1c7170efb0c8646c53538c1e17259ec7c59","pr":2,"globs":["*.sln","src"],"probe":"dotnet"},
   {"name":"veiled-java","repo":"veiled-official/veiled-java","sha":"414dfb988dcbd98d78f218479f53fa65a287e794","pr":2,"globs":["pom.xml","src"],"probe":"java"},
-  {"name":"veiled.go","repo":"veiled-official/veiled.go","sha":"982705b174ba321c7b58d1dad643bdc16626fa3d","pr":2,"globs":["go.mod","*.go"],"probe":"go"},
-  {"name":"veiled.cpp","repo":"veiled-official/veiled.cpp","sha":"1ffeffe097dde4f5d71f6458783c64bb0aecca3c","pr":2,"globs":["CMakeLists.txt","include","src"],"probe":"cpp"},
-  {"name":"veiled.c","repo":"veiled-official/veiled.c","sha":"cdbf2a243a65bf868a3c125206c6ef10a31e576e","pr":1,"globs":["CMakeLists.txt","include","src"],"probe":"c"},
-  {"name":"veiled-php","repo":"veiled-official/veiled-php","sha":"358e88bb6816eca59874cfebdca1617322c2b7d8","pr":3,"globs":["composer.json","src"],"probe":"php"},
+  {"name":"veiled.go","repo":"veiled-official/veiled.go","sha":"6ef9bb2c651bc1bb2e3bf078ebde769632bf9177","pr":2,"globs":["go.mod","*.go"],"probe":"go"},
+  {"name":"veiled.cpp","repo":"veiled-official/veiled.cpp","sha":"c180adbca2b7a0f4bc788c38c9de7fc71ed4b341","pr":2,"globs":["CMakeLists.txt","include","src"],"probe":"cpp"},
+  {"name":"veiled.c","repo":"veiled-official/veiled.c","sha":"8cf6da33b349d8a573bd1f19b27bdcdddb04e2c9","pr":1,"globs":["CMakeLists.txt","include","src"],"probe":"c"},
+  {"name":"veiled-php","repo":"veiled-official/veiled-php","sha":"c7fff26c6443fc4e3ba9827ab4a89629c693f25a","pr":3,"globs":["composer.json","src"],"probe":"php"},
   {"name":"veiled.rb","repo":"veiled-official/veiled.rb","sha":"b8a7da7c5fb20e6a77f0454f3c84375170555b24","pr":1,"globs":["*.gemspec","lib"],"probe":"ruby"},
   {"name":"veiled.kt","repo":"veiled-official/veiled.kt","sha":"646e0c394d90147743a7ff24587f5cc72b0d45d6","pr":2,"globs":["build.gradle.kts","src"],"probe":"kotlin"},
-  {"name":"veiled_ex","repo":"veiled-official/veiled_ex","sha":"9548a9188d0c21f029130d980b19a1aff6df67e9","pr":3,"globs":["mix.exs","lib"],"probe":"elixir"}
+  {"name":"veiled_ex","repo":"veiled-official/veiled_ex","sha":"56ec23dfdc595d726ae089e703501b0269a45568","pr":3,"globs":["mix.exs","lib"],"probe":"elixir"}
 ]
