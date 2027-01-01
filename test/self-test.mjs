@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { createConformanceServer } from '../server/conformance-server.mjs';
+
+const execFileAsync = promisify(execFile);
 
 test('Conformance server exercises REST v10 + RateLimit + Pagination + Interactions + Governance endpoints', async () => {
   const srv = createConformanceServer();
@@ -71,4 +76,23 @@ test('Conformance server exercises REST v10 + RateLimit + Pagination + Interacti
   } finally {
     await srv.stop();
   }
+});
+
+test('Importing conformance-server.mjs via node -e with its path in argv[1] does not auto-start twice', async () => {
+  const serverPath = fileURLToPath(new URL('../server/conformance-server.mjs', import.meta.url));
+  const script = [
+    "import { pathToFileURL } from 'node:url';",
+    'const mod = await import(pathToFileURL(process.argv[1]).href);',
+    'const srv = mod.createConformanceServer({ port: 0 });',
+    'const info = await srv.start();',
+    'const res = await fetch(`http://127.0.0.1:${info.port}/health`);',
+    'if (res.status !== 200) throw new Error(`unexpected ${res.status}`);',
+    'await srv.stop();',
+    'console.log("eval-import-ok");',
+  ].join(' ');
+  const { stdout } = await execFileAsync(process.execPath, ['--input-type=module', '-e', script, serverPath], {
+    env: { ...process.env, PORT: '0' },
+    timeout: 10000,
+  });
+  assert.match(stdout, /eval-import-ok/);
 });

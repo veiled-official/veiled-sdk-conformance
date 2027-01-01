@@ -610,7 +610,11 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+const isEvalMode = process.execArgv.some(
+  (arg) => arg === '-e' || arg === '--eval' || arg === '-p' || arg === '--print' || arg.startsWith('--eval='),
+);
+
+if (!isEvalMode && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT || 4910);
   const srv = createConformanceServer({ port });
   const info = await srv.start();
