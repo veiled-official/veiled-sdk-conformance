@@ -1,22 +1,24 @@
 # Veiled SDK release matrix
 
-| SDK | Artifact | Distribution | Credential | Verification |
-| --- | --- | --- | --- | --- |
-| JavaScript | `@veiled-org/js` npm package | npm | `NPM_TOKEN` or trusted publishing | `npm ci && npm test && npm run build` |
-| Python | `veiled.py` wheel and sdist | PyPI | Trusted publishing | `uv run mypy && uv run pytest && uv build` |
-| Rust | `veiled-rs` crate | crates.io | `CARGO_REGISTRY_TOKEN` | `cargo test --locked && cargo package --locked` |
-| .NET | `Veiled.Net` and `Veiled.Net.DiscordCompat` NuGet packages | NuGet and GitHub Releases | `NUGET_API_KEY` | `dotnet build -warnaserror && dotnet test && dotnet pack` |
-| Java | JAR, sources JAR, and Javadoc JAR | GitHub Releases | `GITHUB_TOKEN` | `mvn -B -ntp clean package` |
-| Go | Source archive | GitHub Releases | `GITHUB_TOKEN` | `go vet ./... && go build ./... && go test -race ./...` |
-| C++ | Source archive | GitHub Releases | `GITHUB_TOKEN` | `cmake --build build && ctest --test-dir build` |
-| C | Source archive | GitHub Releases | `GITHUB_TOKEN` | `cmake --build build && ctest --test-dir build` |
-| PHP | Source archive | GitHub Releases | `GITHUB_TOKEN` | `php -l` for every PHP file and `php tests/ConformanceTest.php` |
-| Ruby | Gem and source release | RubyGems and GitHub Releases | `RUBYGEMS_API_KEY` | `ruby -cw` and `ruby -Ilib -Itest -e 'Dir["test/**/*_test.rb"].each { |f| require_relative f }'` |
-| Kotlin | JAR and source release | GitHub Releases | `GITHUB_TOKEN` | `gradle clean build --no-daemon` |
-| Elixir | Source archive | GitHub Releases | `GITHUB_TOKEN` | `mix compile --warnings-as-errors && mix test` |
+This describes workflow configuration, not proof of registry publication. Versions and workflows below refer to main unless explicitly marked proposed. Verify the release tag, registry availability and credentials before installing or publishing.
 
-Every release must be created from a version tag, attach the declared artifacts, and retain the successful CI run for the tagged commit.
+| SDK | Artifact and installation | Main distribution and credentials | Verification |
+| --- | --- | --- | --- |
+| JavaScript | `@veiled-org/js` 2.1.0, `npm install @veiled-org/js` | npm package metadata exists on main; public publish workflow is proposed in [JS #3](https://github.com/veiled-official/veiled.js/pull/3) at `864d115ac67e26f2782bdd3b870e43dcb28bfc4c`. Proposed 2.1.1 uses `NPM_TOKEN` and `npm publish --access public`. | `npm ci && npm run typecheck && npm test && npm run build && npm run smoke` |
+| Python | `veiled.py` 0.1.0a1, `python -m pip install veiled.py` | PyPI trusted publishing via GitHub OIDC in the `pypi` environment. [Python #3](https://github.com/veiled-official/veiled.py/pull/3) at `cdbe2c9ed1b9a3dafec83efd9d53f2da2ce7df29` proposes 0.1.0a2 with `veiled.compat` included. | `uv sync --locked && uv run mypy && uv run pytest && uv build` |
+| Rust | `veiled-rs` 0.1.0, `cargo add veiled-rs` | crates.io on version tags using `CARGO_REGISTRY_TOKEN`. | `cargo test --locked && cargo package --locked` |
+| .NET | `Veiled.Net` and `Veiled.Net.DiscordCompat` 1.0.0, `dotnet add package Veiled.Net` or `dotnet add package Veiled.Net.DiscordCompat` | NuGet when `NUGET_API_KEY` is configured; tagged GitHub Release also attaches packages. | `dotnet build Veiled.Net.sln -c Release -warnaserror && dotnet test && dotnet pack -c Release` |
+| Java | `lol.veiled:veiled-java:1.0.0`; Maven/Gradle dependency after publication or download JAR from GitHub Releases | Main builds JAR, sources and Javadoc for GitHub Releases with `GITHUB_TOKEN`. Maven Central is proposed in [Java #2](https://github.com/veiled-official/veiled-java/pull/2) at `8f21cfe929d296c5a4940b2d74cf4c60b9338f2b`. [Java #3](https://github.com/veiled-official/veiled-java/pull/3) at `a384ca07473ba97f680fb4b997e59fcc959869d7` independently proposes release checks and does not contain #2. Reconcile both before release. Central requires the four secrets listed below. | `mvn -B -ntp clean package` |
+| Go | `github.com/veiled-official/veiled.go`, `go get github.com/veiled-official/veiled.go@<tag>` | Go module resolved from versioned GitHub tags; release workflow uses `GITHUB_TOKEN`. | `go vet ./... && go build ./... && go test -race ./...` |
+| C++ | Tagged source or Linux x86-64 installed archive from GitHub Releases | GitHub Releases using `GITHUB_TOKEN`. | `cmake -S . -B build && cmake --build build && ctest --test-dir build --output-on-failure` |
+| C | Tagged source or Linux x86-64 installed archive from GitHub Releases | GitHub Releases using `GITHUB_TOKEN`. | `cmake -S . -B build && cmake --build build && ctest --test-dir build --output-on-failure` |
+| PHP | Composer package metadata `veiled-official/veiled-php`; use a VCS repository pointing to `https://github.com/veiled-official/veiled-php` until registry availability is verified | Tagged GitHub Releases using `GITHUB_TOKEN`; no Packagist publishing workflow on main. | `composer run lint && composer test` |
+| Ruby | `veiled` 0.2.0, `gem install veiled` after publication | RubyGems when `RUBYGEMS_API_KEY` is configured; GitHub Release attaches the gem using `GITHUB_TOKEN`. | `ruby -Ilib test/conformance_test.rb && gem build veiled.gemspec` |
+| Kotlin | `lol.veiled:veiled-kt:1.0.0`; build from source or use GitHub Release JAR before Central publication | Main publishes JARs to GitHub Releases using `GITHUB_TOKEN`. Maven Central and signing are proposed in [Kotlin #2](https://github.com/veiled-official/veiled.kt/pull/2) at `6cebdaeb1f0924d8f100cd3c789694ad1b10a06d`. Central requires the four secrets below. | `gradle clean check build --no-daemon` |
+| Elixir | Mix package `veiled` 0.2.0 in source, install from GitHub tag or release archive | GitHub Releases using `GITHUB_TOKEN`; no Hex publishing workflow on main. | `mix compile --warnings-as-errors && mix test --trace` |
+
+The proposed Java and Kotlin Central workflows require `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY` and `MAVEN_GPG_PASSPHRASE`. The Central username and password are a generated Portal user token. Verify namespace ownership and signing configuration before releasing. Proposed workflows do not establish that artifacts are available in Central.
+
+Every release should use the intended versioned tag, retain successful CI evidence and verify the actual published artifact. Python and the proposed JavaScript publishing workflow are triggered by a published GitHub Release, while the other release workflows are tag-triggered.
 
 Shared CI runs live REST smoke contracts for each SDK. Go additionally exercises compressed Gateway identify, heartbeat acknowledgement and resume. Full Gateway, interaction, voice, migration and endpoint parity require additional tests.
-
-Java and Kotlin Maven Central publishing changes are proposed in [Java PR #2](https://github.com/veiled-official/veiled-java/pull/2) and [Kotlin PR #2](https://github.com/veiled-official/veiled.kt/pull/2). The distribution entries above describe main at the time of this update. The proposed Central publishing workflows require merge, registry configuration and a verified release before Central availability can be claimed.
