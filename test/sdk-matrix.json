@@ -5,7 +5,7 @@
   {"name":"Veiled.Net","repo":"veiled-official/Veiled.Net","sha":"f87cc1c7170efb0c8646c53538c1e17259ec7c59","pr":2,"globs":["*.sln","src"],"probe":"dotnet"},
   {"name":"veiled-java","repo":"veiled-official/veiled-java","sha":"414dfb988dcbd98d78f218479f53fa65a287e794","pr":2,"globs":["pom.xml","src"],"probe":"java"},
   {"name":"veiled.go","repo":"veiled-official/veiled.go","sha":"6ef9bb2c651bc1bb2e3bf078ebde769632bf9177","pr":2,"globs":["go.mod","*.go"],"probe":"go"},
-  {"name":"veiled.cpp","repo":"veiled-official/veiled.cpp","sha":"c180adbca2b7a0f4bc788c38c9de7fc71ed4b341","pr":2,"globs":["CMakeLists.txt","include","src"],"probe":"cpp"},
+  {"name":"veiled.cpp","repo":"veiled-official/veiled.cpp","sha":"2befd37a747c88673994e3fdefd8310ab229015e","pr":2,"globs":["CMakeLists.txt","include","src"],"probe":"cpp"},
   {"name":"veiled.c","repo":"veiled-official/veiled.c","sha":"8cf6da33b349d8a573bd1f19b27bdcdddb04e2c9","pr":1,"globs":["CMakeLists.txt","include","src"],"probe":"c"},
   {"name":"veiled-php","repo":"veiled-official/veiled-php","sha":"c7fff26c6443fc4e3ba9827ab4a89629c693f25a","pr":3,"globs":["composer.json","src"],"probe":"php"},
   {"name":"veiled.rb","repo":"veiled-official/veiled.rb","sha":"b8a7da7c5fb20e6a77f0454f3c84375170555b24","pr":1,"globs":["*.gemspec","lib"],"probe":"ruby"},
