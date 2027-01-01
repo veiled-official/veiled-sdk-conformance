@@ -78,6 +78,8 @@ jobs:
         env:
           SDK_ROOT: ${{ github.workspace }}/sdks
           SDK_NAMES: ${{ matrix.sdk }}
+          REQUIRE_LIVE_SDK: '1'
         run: |
-          git -C "sdks/${SDK_NAMES}" rev-parse HEAD
+          sha=$(git -C "sdks/${SDK_NAMES}" rev-parse HEAD)
+          echo "Tested ${SDK_NAMES} at ${sha} against conformance ${GITHUB_SHA}" | tee -a "$GITHUB_STEP_SUMMARY"
           node --test test/live-sdk-contracts.mjs

@@ -18,3 +18,5 @@
 Every release must be created from a version tag, attach the declared artifacts, and retain the successful CI run for the tagged commit.
 
 Shared CI runs live REST smoke contracts for each SDK. Go additionally exercises compressed Gateway identify, heartbeat acknowledgement and resume. Full Gateway, interaction, voice, migration and endpoint parity require additional tests.
+
+Java and Kotlin Maven Central publishing changes are proposed in [Java PR #2](https://github.com/veiled-official/veiled-java/pull/2) and [Kotlin PR #2](https://github.com/veiled-official/veiled.kt/pull/2). The distribution entries above describe main at the time of this update. The proposed Central publishing workflows require merge, registry configuration and a verified release before Central availability can be claimed.

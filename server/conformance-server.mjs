@@ -68,6 +68,7 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
     if (p.startsWith('/api/v10/')) {
       const auth = req.headers.authorization || '';
       if (auth !== `Bot ${token}`) {
+        record('unauthorized');
         return sendJson(res, 401, { message: '401: Unauthorized', code: 0 });
       }
       record('auth');

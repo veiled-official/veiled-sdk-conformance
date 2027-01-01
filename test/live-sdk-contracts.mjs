@@ -26,6 +26,7 @@ const probes = {
 };
 const root = process.env.SDK_ROOT;
 const names = process.env.SDK_NAMES?.split(',');
+const required = process.env.REQUIRE_LIVE_SDK === '1';
 
 async function prepare(probe, sdkDir, file, temp) {
   if (probe.prepare === 'native') {
@@ -64,6 +65,10 @@ async function prepare(probe, sdkDir, file, temp) {
 }
 
 test('every declared live probe has an implementation', () => {
+  if (required) {
+    assert.ok(root, 'SDK_ROOT is required for live CI');
+    assert.ok(names?.length && names.every(Boolean), 'SDK_NAMES is required for live CI');
+  }
   assert.equal(matrix.length, 12);
   assert.ok(matrix.every((sdk) => sdk.probe), 'Every SDK must declare a live probe');
   if (names) for (const name of names) assert.ok(matrix.some((sdk) => sdk.name === name && sdk.probe), `No live probe for ${name}`);
@@ -100,7 +105,7 @@ for (const sdk of matrix.filter((entry) => entry.probe && (!names || names.inclu
         },
       });
       assert.ok(baseUrl.endsWith('/api/v10'));
-      for (const scenario of ['auth', 'get_me', 'create_message', 'edit_message', 'delete_message', 'rate_limit_retry']) {
+      for (const scenario of ['auth', 'unauthorized', 'get_me', 'create_message', 'edit_message', 'delete_message', 'rate_limit_retry']) {
         assert.ok(server.hits.has(scenario), `${sdk.name} did not exercise ${scenario}`);
       }
       if (sdk.probe === 'go') {

@@ -20,3 +20,5 @@ SDK_ROOT=/path/to/sdk-checkouts node --test test/live-sdk-contracts.mjs
 Name each checkout as in `test/sdk-matrix.json`. Build JavaScript with `npm ci && npm run build` and install Python with `python -m pip install .` in the environment used by the runner. Other probes require Go, Rust, .NET 8, JDK 21, C/C++ compilers with libcurl/OpenSSL/zlib development headers, PHP 8.3, Ruby 3.3, Gradle 8.14 with JDK 21, and Elixir 1.17. `SDK_NAMES` selects a comma-separated subset. Without `SDK_ROOT`, live cases are explicitly skipped. Set `CARGO_TARGET_DIR` to reuse a Rust build cache.
 
 CI runs live probes in separate language jobs against checked-out default branches. These smoke contracts do not establish exhaustive REST, Gateway, interaction, voice or Discord migration parity. Repository layout checks and each SDK's own suite provide separate evidence.
+
+Each live CI job records the exact SDK commit and conformance commit in its job summary. Set `REQUIRE_LIVE_SDK=1` with `SDK_ROOT` and `SDK_NAMES` to fail if the live configuration is missing. The server records rejected authentication separately and the runner requires that scenario for every SDK.
