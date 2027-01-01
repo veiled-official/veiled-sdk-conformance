@@ -18,25 +18,34 @@ try {
 } catch (Veiled\RestException $error) {
     if ($error->statusCode !== 401) throw $error;
 }
-$gateway = new Veiled\GatewayClient(getenv('BOT_TOKEN'), Veiled\GatewayClient::INTENT_GUILDS, getenv('GATEWAY_URL'));
-$ready = false;
-$resumed = false;
-$gateway->onDispatch(function (string $event, array $data) use ($gateway, &$ready, &$resumed): void {
+$token = getenv('BOT_TOKEN');
+$url = getenv('GATEWAY_URL');
+$gateway = new Veiled\GatewayClient($token, Veiled\GatewayClient::INTENT_GUILDS, $url);
+$session = null;
+$sequence = null;
+$gateway->onDispatch(function (string $event, array $data) use ($gateway, &$session, &$sequence): void {
     if ($event === 'READY') {
-        if (empty($data['session_id'])) throw new RuntimeException('Missing session ID');
-        $ready = true;
+        $session = $data['session_id'] ?? null;
         $gateway->sendHeartbeat();
-        $gateway->sendResume();
-    } elseif ($event === 'RESUMED') {
-        $ack = (new ReflectionProperty($gateway, 'heartbeatAcked'))->getValue($gateway);
-        if (!$ack) throw new RuntimeException('Heartbeat ACK not processed');
-        $resumed = true;
-        $gateway->stop();
+        $gateway->requestGuildMembers('200001');
+    } elseif ($event === 'GUILD_MEMBERS_CHUNK') {
+        if (!(new ReflectionProperty($gateway, 'heartbeatAcked'))->getValue($gateway)) {
+            throw new RuntimeException('Heartbeat ACK not processed');
+        }
+        $sequence = (new ReflectionProperty($gateway, 'sequence'))->getValue($gateway);
+        $gateway->closeForResume();
     }
 });
-try {
-    $gateway->run();
-} finally {
-    $gateway->stop();
-}
-if (!$ready || !$resumed) throw new RuntimeException('Gateway did not resume');
+try { $gateway->run(); } finally { $gateway->closeForResume(); }
+if (!$session || $sequence === null) throw new RuntimeException('Gateway session missing');
+$resumed = false;
+$next = new Veiled\GatewayClient($token, Veiled\GatewayClient::INTENT_GUILDS, $url);
+$next->restoreSession($session, $sequence);
+$next->onDispatch(function (string $event) use ($next, &$resumed): void {
+    if ($event === 'RESUMED') {
+        $resumed = true;
+        $next->stop();
+    }
+});
+try { $next->run(); } finally { $next->stop(); }
+if (!$resumed) throw new RuntimeException('Gateway did not resume');

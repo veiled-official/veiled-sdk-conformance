@@ -14,31 +14,36 @@ rescue Veiled::APIError => error
   raise unless error.status == 401
 end
 
-gateway = Veiled::GatewayClient.new(
-  token: ENV.fetch('BOT_TOKEN'),
-  intents: Veiled::GatewayClient::Intents::GUILDS,
-  gateway_url: ENV.fetch('GATEWAY_URL')
-)
+token = ENV.fetch('BOT_TOKEN')
+url = ENV.fetch('GATEWAY_URL')
+gateway = Veiled::GatewayClient.new(token: token, intents: Veiled::GatewayClient::Intents::GUILDS, gateway_url: url)
 begin
   gateway.connect!
   deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 10
-  ready = ack = resumed = false
-  until resumed
+  ack = false
+  until ack
     raise 'gateway timeout' if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
     payload = gateway.step
     raise 'gateway closed' unless payload
-    if payload['t'] == 'READY'
-      raise 'missing session' unless gateway.session_id
-      ready = true
-      gateway.send_heartbeat
-    elsif payload['op'] == Veiled::GatewayClient::Opcodes::HEARTBEAT_ACK
-      ack = gateway.last_heartbeat_ack
-      gateway.send_resume
-    elsif payload['t'] == 'RESUMED'
-      resumed = true
-    end
+    gateway.send_heartbeat if payload['t'] == 'READY'
+    ack = gateway.last_heartbeat_ack if payload['op'] == Veiled::GatewayClient::Opcodes::HEARTBEAT_ACK
   end
-  raise 'gateway contract incomplete' unless ready && ack && resumed
+  session, sequence = gateway.session_id, gateway.seq
 ensure
-  gateway.close
+  gateway.close(4000, "resume")
+end
+next_gateway = Veiled::GatewayClient.new(token: token, intents: Veiled::GatewayClient::Intents::GUILDS, gateway_url: url)
+next_gateway.restore_session(session_id: session, sequence: sequence)
+begin
+  next_gateway.connect!
+  resumed = false
+  deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 10
+  until resumed
+    raise 'resume timeout' if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+    payload = next_gateway.step
+    raise 'resume connection closed' unless payload
+    resumed = payload['t'] == 'RESUMED'
+  end
+ensure
+  next_gateway.close
 end

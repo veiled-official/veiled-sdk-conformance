@@ -9,15 +9,16 @@ bad = Veiled.REST.new("bad-token", base_url: System.fetch_env!("SERVER_URL") <> 
 
 parent = self()
 token = System.fetch_env!("BOT_TOKEN")
-{:ok, gateway} = Veiled.Gateway.start_link(
+options = [
   token: token,
   intents: Veiled.Intents.guilds(),
   url: System.fetch_env!("GATEWAY_URL"),
   encoding: :json,
   compress: :zlib_stream,
   on_dispatch: fn event, data -> send(parent, {:dispatch, event, data}) end
-)
-try do
+]
+{:ok, gateway} = Veiled.Gateway.start_link(options)
+{session, sequence} = try do
   receive do
     {:dispatch, "READY", %{"session_id" => session}} ->
       :ok = GenServer.call(gateway, {:send_payload, Veiled.Gateway.build_heartbeat(Veiled.Gateway.state(gateway).seq)})
@@ -32,15 +33,20 @@ try do
         end
       end
       :ok = wait_ack.(wait_ack)
-      :ok = Veiled.Gateway.send_resume(gateway, session, Veiled.Gateway.state(gateway).seq)
-    after
-      10_000 -> raise "READY timeout"
+      {session, Veiled.Gateway.state(gateway).seq}
+  after
+    10_000 -> raise "READY timeout"
   end
+after
+  Veiled.Gateway.close_for_resume(gateway)
+end
+{:ok, resumed_gateway} = Veiled.Gateway.start_link(Keyword.merge(options, session_id: session, seq: sequence))
+try do
   receive do
     {:dispatch, "RESUMED", _} -> :ok
   after
     10_000 -> raise "RESUMED timeout"
   end
 after
-  Veiled.Gateway.close(gateway)
+  Veiled.Gateway.close(resumed_gateway)
 end
