@@ -23,6 +23,10 @@ Every release should use the intended versioned tag, retain successful CI eviden
 
 Shared CI runs live REST smoke contracts for all twelve SDKs. Python, Rust, .NET, Java, Go, PHP, Ruby, Kotlin and Elixir additionally exercise compressed Gateway identify, heartbeat acknowledgement and fresh-connection resume. JavaScript exercises native Socket.IO authentication, event acknowledgement and reconnect. C and C++ verify native Gateway payload handling and compressed framing without a live socket driver. Full Gateway, interaction, voice, migration and endpoint parity require additional tests.
 
+## Guide hosting
+
+At the last audit, the JS and Python GitHub Pages guides returned HTTP 200. The ten other SDK Pages URLs returned 404 and their Pages API endpoints returned 404. Their static guides are available in the respective repositories under `docs/`. Enabling Pages and running the Guide workflows requires an authorized administrator. See [release procedure](RELEASE_RUNBOOK.md).
+
 ## Veiled Presence
 
 The [Veiled Presence](https://github.com/veiled-official/veiled-presence) VS Code extension is separate from the twelve SDKs. Version 0.1.3 is publicly available on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=veiled-official.veiled-presence) and [Open VSX](https://open-vsx.org/extension/veiled-official/veiled-presence). Install it with `code --install-extension veiled-official.veiled-presence`. Registry availability does not imply SDK package publication.

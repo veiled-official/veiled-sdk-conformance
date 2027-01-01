@@ -28,6 +28,12 @@ This procedure prepares public artifacts from the reviewed SDK release PRs. No r
 
 Java and Kotlin require `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY` and `MAVEN_GPG_PASSPHRASE`. The username and password are a Central Portal user token. Use the signing key authorized for the namespace.
 
+## Developer guide hosting
+
+The JS and Python guide sites were reachable at the last audit. The other ten SDK repositories contain static `docs/` guides, but their GitHub Pages endpoints returned 404 and the Pages API returned 404. An administrator must enable Pages with GitHub Actions as the source for each repository before running its Guide workflow on the reviewed default-branch commit. Verify the workflow and the public URL after deployment. Until then, link to the repository's `docs/` directory.
+
+The affected repositories are `veiled.rs`, `Veiled.Net`, `veiled-java`, `veiled.go`, `veiled.cpp`, `veiled.c`, `veiled-php`, `veiled.rb`, `veiled.kt` and `veiled_ex`. Do not assume a successful SDK CI run published its guide.
+
 ## Publish and verify
 
 For JavaScript and Python, create and publish a GitHub Release with the matching `vVERSION` tag on the reviewed commit. Their workflows listen for the release publication event. For the other SDKs, push the matching tag on the reviewed commit and monitor the tag-triggered workflow. The Go and PHP version tags also determine module and Composer versions. Avoid creating duplicate releases while a workflow is running.
