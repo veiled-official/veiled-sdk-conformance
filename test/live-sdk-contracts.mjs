@@ -33,6 +33,27 @@ async function prepare(probe, sdkDir, file, temp) {
     const cpp = probe.command === 'g++';
     const sources = cpp ? ['rest.cpp', 'gateway.cpp', 'ed25519.cpp'] : ['veiled.c', 'gateway.c', 'ed25519.c', 'compat_concord.c'];
     const binary = path.join(temp, 'probe');
+    if (process.env.SDK_PACKAGED === '1' && process.platform === 'linux') {
+      const build = path.join(temp, 'build');
+      const prefix = path.join(temp, 'installed');
+      const consumer = path.join(temp, 'consumer');
+      await run('cmake', ['-S', sdkDir, '-B', build, '-DVEILED_BUILD_EXAMPLES=OFF', '-DVEILED_BUILD_TESTS=OFF', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_INSTALL_PREFIX=' + prefix], { timeout: 180000 });
+      await run('cmake', ['--build', build, '--parallel', '2'], { timeout: 180000 });
+      await run('cmake', ['--install', build], { timeout: 180000 });
+      await fs.mkdir(consumer);
+      await fs.writeFile(path.join(consumer, 'CMakeLists.txt'), `cmake_minimum_required(VERSION 3.16)
+project(probe LANGUAGES ${cpp ? 'CXX' : 'C'})
+find_package(veiled 0.1 CONFIG REQUIRED)
+add_executable(probe "${file}")
+${cpp ? 'target_compile_features(probe PRIVATE cxx_std_20)' : 'target_compile_features(probe PRIVATE c_std_11)'}
+target_link_libraries(probe PRIVATE veiled::veiled ZLIB::ZLIB)
+set_target_properties(probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${temp.replaceAll('\\', '/')}")
+`);
+      const consumerBuild = path.join(temp, 'consumer-build');
+      await run('cmake', ['-S', consumer, '-B', consumerBuild, '-DCMAKE_PREFIX_PATH=' + prefix], { timeout: 180000 });
+      await run('cmake', ['--build', consumerBuild, '--parallel', '2'], { timeout: 180000 });
+      return { executable: binary, args: [] };
+    }
     await run(probe.command, [cpp ? '-std=c++20' : '-std=c11', '-I', path.join(sdkDir, 'include'),
       ...sources.map((source) => path.join(sdkDir, 'src', source)), file, '-lcurl', '-lz', '-lcrypto', '-lm', '-pthread', '-o', binary], { timeout: 180000 });
     return { executable: binary, args: [] };
@@ -53,13 +74,30 @@ async function prepare(probe, sdkDir, file, temp) {
   if (probe.prepare === 'cargo') {
     await fs.mkdir(path.join(temp, 'src'));
     await fs.copyFile(file, path.join(temp, 'src/main.rs'));
-    await fs.writeFile(path.join(temp, 'Cargo.toml'), `[package]\nname = "veiled-contract-probe"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nveiled-rs = { path = ${JSON.stringify(sdkDir)} }\nreqwest = "0.12"\nserde_json = "1"\ntokio = { version = "1", features = ["macros", "rt-multi-thread"] }\n`);
+    let dependency = sdkDir;
+    if (process.env.SDK_PACKAGED === '1') {
+      const output = path.join(temp, 'crate');
+      await fs.mkdir(output);
+      await run('cargo', ['package', '--locked', '--allow-dirty', '--target-dir', output], { cwd: sdkDir, timeout: 300000 });
+      await run('tar', ['-xzf', path.join(output, 'package/veiled-rs-0.1.0.crate'), '-C', output]);
+      dependency = path.join(output, 'veiled-rs-0.1.0');
+    }
+    await fs.writeFile(path.join(temp, 'Cargo.toml'), `[package]\nname = "veiled-contract-probe"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nveiled-rs = { path = ${JSON.stringify(dependency)} }\nreqwest = "0.12"\nserde_json = "1"\ntokio = { version = "1", features = ["macros", "rt-multi-thread"] }\n`);
     return ['run', '--quiet', '--manifest-path', path.join(temp, 'Cargo.toml')];
   }
   if (probe.prepare === 'dotnet') {
     await fs.copyFile(file, path.join(temp, 'Program.cs'));
     const project = path.join(sdkDir, 'src/Veiled.Net/Veiled.Net.csproj').replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-    await fs.writeFile(path.join(temp, 'probe.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><ProjectReference Include="${project}" /></ItemGroup></Project>`);
+    let dependency = `<ProjectReference Include="${project}" />`;
+    if (process.env.SDK_PACKAGED === '1') {
+      const feed = path.join(temp, 'feed');
+      await fs.mkdir(feed);
+      await run('dotnet', ['pack', path.join(sdkDir, 'src/Veiled.Net/Veiled.Net.csproj'),
+        '-c', 'Release', '-o', feed], { timeout: 180000 });
+      dependency = `<PackageReference Include="Veiled.Net" Version="1.0.0" />`;
+      await fs.writeFile(path.join(temp, 'NuGet.Config'), `<configuration><packageSources><clear /><add key="local" value="${feed.replaceAll('\\', '/').replaceAll('&', '&amp;').replaceAll('"', '&quot;')}" /><add key="nuget" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>`);
+    }
+    await fs.writeFile(path.join(temp, 'probe.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup>${dependency}</ItemGroup></Project>`);
     return ['run', '--project', path.join(temp, 'probe.csproj')];
   }
   return [...(probe.args || []), file];
@@ -99,7 +137,8 @@ for (const sdk of matrix.filter((entry) => entry.probe && (!names || names.inclu
         maxBuffer: 4 * 1024 * 1024,
         env: {
           ...process.env, SDK_DIR: sdkDir, SERVER_URL: `http://127.0.0.1:${port}`,
-          ...(probe.prepare === 'dotnet' ? { DOTNET_ROLL_FORWARD: 'Major' } : {}),
+          ...(probe.prepare === 'dotnet' ? { DOTNET_ROLL_FORWARD: 'Major',
+            ...(process.env.SDK_PACKAGED === '1' ? { NUGET_PACKAGES: path.join(temp, 'nuget-packages') } : {}) } : {}),
           ...(probe.prepare === 'cargo' ? { CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR || path.join(temp, 'target'), CARGO_PROFILE_DEV_DEBUG: '0' } : {}),
           GATEWAY_URL: `ws://127.0.0.1:${port}/?v=10&encoding=json&compress=zlib-stream`, BOT_TOKEN: token,
           PYTHONPATH: process.env.SDK_PACKAGED === '1' ? '' :
