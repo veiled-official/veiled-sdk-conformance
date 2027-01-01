@@ -28,3 +28,10 @@ Each live CI job records the exact SDK commit and conformance commit in its job 
 After publishing, update `test/registry-targets.json` to the intended versions and run `node test/verify-registry.mjs`. The command exits nonzero for unavailable or unverifiable artifacts. Run `node --test test/verify-registry.test.mjs` for offline tests.
 
 See [Public release procedure](RELEASE_RUNBOOK.md) for credentials, ordering and post-release verification.
+
+## Live specification drift
+
+Run `node test/verify-live-spec.mjs` to compare all operation definitions and
+shared OpenAPI sections with the public bot API. The weekly workflow reports
+drift and network failures. This compares published specifications, and does not
+prove runtime behavior for every operation.
