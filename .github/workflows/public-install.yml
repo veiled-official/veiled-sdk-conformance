@@ -1,0 +1,66 @@
+name: Verify public SDK installations
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 8 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [veiled.js, veiled.py, veiled.rs, Veiled.Net, Veiled.Net.DiscordCompat, veiled-java, veiled.go, veiled.cpp, veiled.c, veiled-php, veiled.rb, veiled.kt, veiled_ex]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        if: matrix.sdk == 'veiled.py'
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@v5
+        if: matrix.sdk == 'veiled.go'
+        with:
+          go-version: '1.23'
+          cache: false
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.sdk == 'veiled.rs'
+      - uses: actions/setup-dotnet@v4
+        if: matrix.sdk == 'Veiled.Net' || matrix.sdk == 'Veiled.Net.DiscordCompat'
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-java@v4
+        if: matrix.sdk == 'veiled-java' || matrix.sdk == 'veiled.kt'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: shivammathur/setup-php@v2
+        if: matrix.sdk == 'veiled-php'
+        with:
+          php-version: '8.3'
+          tools: composer
+      - uses: ruby/setup-ruby@v1
+        if: matrix.sdk == 'veiled.rb'
+        with:
+          ruby-version: '3.3'
+      - uses: erlef/setup-beam@v1
+        if: matrix.sdk == 'veiled_ex'
+        with:
+          elixir-version: '1.17'
+          otp-version: '27'
+      - name: Prepare native dependencies
+        if: matrix.sdk == 'veiled.c' || matrix.sdk == 'veiled.cpp'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libssl-dev zlib1g-dev
+      - name: Prepare Hex
+        if: matrix.sdk == 'veiled_ex'
+        run: mix local.hex --force
+      - name: Verify exact public version
+        env:
+          SDK: ${{ matrix.sdk }}
+        run: node test/verify-public-install.mjs "$SDK"

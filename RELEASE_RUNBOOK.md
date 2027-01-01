@@ -66,3 +66,10 @@ registry checks separately. The tag push uses a lightweight tag.
 For tag-based releases, replace `<SDK_CHECKOUT>` with a local clone of that
 SDK repository. Run the printed fetch step before the push step so the reviewed
 commit exists locally. The planner does not execute either step.
+
+After publishing and merging the conformance repository, run the **Verify public
+SDK installations** GitHub Actions workflow from the reviewed default branch.
+It installs each exact target from its public distribution in a clean temporary
+directory on Linux. The workflow also runs weekly and will fail until the
+planned versions are available. Presence is verified separately using the editor
+installation commands above. Check the run for each SDK before announcing it.
