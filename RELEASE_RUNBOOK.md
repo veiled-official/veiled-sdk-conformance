@@ -62,3 +62,7 @@ before manually executing any printed command. These commands publish publicly
 and require explicit release approval. The planner does not verify credentials,
 registry availability, CI completion or package contents. Run the preflight and
 registry checks separately. The tag push uses a lightweight tag.
+
+For tag-based releases, replace `<SDK_CHECKOUT>` with a local clone of that
+SDK repository. Run the printed fetch step before the push step so the reviewed
+commit exists locally. The planner does not execute either step.

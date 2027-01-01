@@ -24,8 +24,9 @@ export function releasePlan(sdk, versions, pr, tags, defaultHead) {
   if (problems.length) return { sdk: sdk.name, problems };
   const command = ['veiled.js', 'veiled.py'].includes(sdk.name)
     ? ['gh', 'release', 'create', tag, '--repo', sdk.repo, '--target', sha, '--title', tag, '--notes', 'SDK release ' + tag]
-    : ['git', 'push', 'https://github.com/' + sdk.repo + '.git', sha + ':refs/tags/' + tag];
-  return { sdk: sdk.name, problems, command };
+    : ['git', '-C', '<SDK_CHECKOUT>', 'push', 'https://github.com/' + sdk.repo + '.git', sha + ':refs/tags/' + tag];
+  const fetch = ['veiled.js', 'veiled.py'].includes(sdk.name) ? undefined : ['git', '-C', '<SDK_CHECKOUT>', 'fetch', 'https://github.com/' + sdk.repo + '.git', sha];
+  return { sdk: sdk.name, problems, fetch, command };
 }
 
 async function inspect(sdk) {

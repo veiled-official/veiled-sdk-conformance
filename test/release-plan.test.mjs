@@ -19,5 +19,5 @@ test('release plan rejects existing tags and inconsistent versions', () => {
 
 test('plans are data and distinguish release events from tag events', () => {
   assert.deepEqual(releasePlan(sdk, ['2.1.1'], pr, [], sha).command.slice(0, 3), ['gh', 'release', 'create']);
-  assert.deepEqual(releasePlan({ ...sdk, name: 'veiled.rs' }, ['0.1.0'], pr, [], sha).command.slice(0, 2), ['git', 'push']);
+  assert.deepEqual(releasePlan({ ...sdk, name: 'veiled.rs' }, ['0.1.0'], pr, [], sha).command.slice(0, 5), ['git', '-C', '<SDK_CHECKOUT>', 'push', 'https://github.com/veiled-official/veiled.js.git']);
 });
