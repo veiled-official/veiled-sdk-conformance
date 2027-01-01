@@ -329,6 +329,7 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
     sendGateway({ op: 10, d: { heartbeat_interval: 45000 }, s: null, t: null });
 
     let authenticated = false;
+    let reconnectRequested = false;
     let sessionId = null;
     function closeGateway(code, reason) {
       const message = Buffer.from(reason, 'utf8');
@@ -373,6 +374,10 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
             }
             record('gateway_heartbeat');
             sendGateway({ op: 11, d: null, s: null, t: null });
+            if (authenticated && !reconnectRequested && url.searchParams.get('reconnect_on_heartbeat') === '1') {
+              reconnectRequested = true;
+              sendGateway({ op: 7, d: null, s: null, t: null });
+            }
           } else if (frame.op === 2) {
             if (authenticated) { closeGateway(4005, 'Already authenticated'); return; }
             if (frame.d?.token !== token) { closeGateway(4004, 'Authentication failed'); return; }
@@ -394,7 +399,7 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
                 user: state.botUser,
                 guilds: [{ id: state.guild.id, unavailable: true }],
                 session_id: sessionId,
-                resume_gateway_url: `ws://127.0.0.1:${server.address().port}`,
+                resume_gateway_url: `ws://127.0.0.1:${server.address().port}/?v=10&encoding=json&compress=zlib-stream`,
                 application: { id: '100001', flags: 0 },
               },
             });
