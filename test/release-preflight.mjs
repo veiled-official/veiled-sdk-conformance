@@ -26,13 +26,44 @@ export function assess(sdk, target, pr, tags) {
   return { sdk: sdk.name, pr: sdk.pr, head: pr.headRefOid, problems };
 }
 
+export const requiredSecrets = {
+  'veiled.js': ['NPM_TOKEN'],
+  'veiled.py': [],
+  'veiled.rs': ['CARGO_REGISTRY_TOKEN'],
+  'Veiled.Net': ['NUGET_API_KEY'],
+  'veiled-java': ['MAVEN_CENTRAL_USERNAME', 'MAVEN_CENTRAL_PASSWORD', 'MAVEN_GPG_PRIVATE_KEY', 'MAVEN_GPG_PASSPHRASE'],
+  'veiled.go': [],
+  'veiled.cpp': [],
+  'veiled.c': [],
+  'veiled-php': [],
+  'veiled.rb': ['RUBYGEMS_API_KEY'],
+  'veiled.kt': ['MAVEN_CENTRAL_USERNAME', 'MAVEN_CENTRAL_PASSWORD', 'MAVEN_GPG_PRIVATE_KEY', 'MAVEN_GPG_PASSPHRASE'],
+  'veiled_ex': ['HEX_API_KEY'],
+};
+
+export async function inspectCredentials(sdk, api = run) {
+  const required = requiredSecrets[sdk.name];
+  if (!required) throw new Error('Unknown credential policy');
+  if (!required.length) return { required, repository: [], organization: 'not needed' };
+  const { stdout } = await api('gh', ['api', '--paginate', 'repos/' + sdk.repo + '/actions/secrets', '--jq', '.secrets[].name']);
+  const repository = stdout.split(/\r?\n/).filter(Boolean);
+  return { required, repository, organization: 'unverified' };
+}
+
 export async function preflight(sdk, api = run) {
   const repo = sdk.repo;
   const { stdout: raw } = await api('gh', ['pr', 'view', String(sdk.pr), '--repo', repo,
     '--json', 'state,headRefOid,mergeable,statusCheckRollup']);
   const { stdout: tagList } = await api('gh', ['api', '--paginate', 'repos/' + repo + '/tags', '--jq', '.[].name']);
-  return assess(sdk, targets.filter(target => target.repo === sdk.name),
+  const result = assess(sdk, targets.filter(target => target.repo === sdk.name),
     JSON.parse(raw), tagList.split(/\r?\n/).filter(Boolean));
+  const credentials = await inspectCredentials(sdk, api);
+  return { ...result, credentials: {
+    required: credentials.required,
+    repositoryConfigured: credentials.required.filter(name => credentials.repository.includes(name)),
+    unverified: credentials.required.filter(name => !credentials.repository.includes(name)),
+    organization: credentials.organization,
+  } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

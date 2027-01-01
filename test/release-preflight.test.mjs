@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assess, preflight } from './release-preflight.mjs';
+import { assess, preflight, inspectCredentials } from './release-preflight.mjs';
 
 const sdk = { name: 'example', repo: 'org/example', sha: 'abc', pr: 3 };
 const target = [{ version: '1.2.3' }];
@@ -19,4 +19,13 @@ test('preflight reads paginated tags and propagates API errors', async () => {
   const api = async (_, args) => ({ stdout: args[0] === 'pr' ? JSON.stringify(pr) : 'v0.1.0\nother-tag\n' });
   assert.deepEqual((await preflight(candidate, api)).problems, ['Tag already exists: v0.1.0']);
   await assert.rejects(preflight(sdk, async () => { throw Error('offline'); }));
+});
+
+test('credential inspection reports names only and preserves unknown organization scope', async () => {
+  const result = await inspectCredentials({ name: 'veiled.js', repo: 'veiled-official/veiled.js' },
+    async () => ({ stdout: 'NPM_TOKEN\n' }));
+  assert.deepEqual(result.required, ['NPM_TOKEN']);
+  assert.deepEqual(result.repository, ['NPM_TOKEN']);
+  assert.equal(result.organization, 'unverified');
+  await assert.rejects(inspectCredentials({ name: 'unknown' }));
 });

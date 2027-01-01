@@ -4,7 +4,7 @@ This procedure prepares public artifacts from the reviewed SDK release PRs. No r
 
 ## Preflight
 
-Run `node test/release-preflight.mjs` with an authenticated GitHub CLI before reviewing candidates. It compares all open SDK PR heads with the pinned commits, checks reported CI and merge conflicts, and detects existing version tags. It exits nonzero on errors. This check does not verify registry credentials or authorize a release.
+Run `node test/release-preflight.mjs` with an authenticated GitHub CLI before reviewing candidates. It compares all open SDK PR heads with the pinned commits, checks reported CI and merge conflicts, and detects existing version tags. It exits nonzero on errors. It also lists required credential names visible at repository scope. Unlisted names remain unverified because organization-level secrets may be inherited. This check does not validate token permissions or authorize a release. Python requires a trusted publisher configured on PyPI, and PHP requires Packagist registration.
 
 ## Before releasing
 
