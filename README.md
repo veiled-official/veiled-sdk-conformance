@@ -24,3 +24,5 @@ CI runs live probes in separate language jobs against immutable release PR commi
 After merging a release PR, replace its `sha` with the verified merge commit, update the release matrix and rerun all live jobs. Keep the full 40-character SHA and update the `pr` reference when preparing a new candidate. Use `node test/sdk-pin.mjs` to validate the manifest and `node test/sdk-pin.mjs <sdk>` to inspect a pin.
 
 Each live CI job records the exact SDK commit and conformance commit in its job summary. Set `REQUIRE_LIVE_SDK=1` with `SDK_ROOT` and `SDK_NAMES` to fail if the live configuration is missing. The server records rejected authentication separately and the runner requires that scenario for every SDK.
+
+After publishing, update `test/registry-targets.json` to the intended versions and run `node test/verify-registry.mjs`. The command exits nonzero for unavailable or unverifiable artifacts. Run `node --test test/verify-registry.test.mjs` for offline tests.

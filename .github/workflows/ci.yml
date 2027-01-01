@@ -8,6 +8,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node --test test/verify-registry.test.mjs
       - run: node --test test/self-test.mjs
       - run: node test/sdk-pin.mjs
       - run: node --test test/repository-matrix.mjs
