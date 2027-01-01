@@ -9,6 +9,7 @@ jobs:
         with:
           node-version: 22
       - run: node --test test/self-test.mjs
+      - run: node test/sdk-pin.mjs
       - run: node --test test/repository-matrix.mjs
       - run: node --test test/live-sdk-contracts.mjs
   live-sdk:
@@ -19,13 +20,23 @@ jobs:
         sdk: [veiled.js, veiled.py, veiled.rs, Veiled.Net, veiled-java, veiled.go, veiled.cpp, veiled.c, veiled-php, veiled.rb, veiled.kt, veiled_ex]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve pinned release commit
+        id: pin
+        env:
+          SDK_NAME: ${{ matrix.sdk }}
+        run: echo "sha=$(node test/sdk-pin.mjs "$SDK_NAME")" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: veiled-official/${{ matrix.sdk }}
           path: sdks/${{ matrix.sdk }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+          ref: ${{ steps.pin.outputs.sha }}
+      - name: Verify checkout matches pinned commit
+        env:
+          SDK_NAME: ${{ matrix.sdk }}
+        run: node test/sdk-pin.mjs "$SDK_NAME" "$(git -C "sdks/$SDK_NAME" rev-parse HEAD)"
       - uses: actions/setup-python@v5
         if: matrix.sdk == 'veiled.py'
         with:
