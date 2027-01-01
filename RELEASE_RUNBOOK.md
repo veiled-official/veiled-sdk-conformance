@@ -1,0 +1,41 @@
+# Public release procedure
+
+This procedure prepares public artifacts from the reviewed SDK release PRs. No registry publication is implied by a green pull request.
+
+## Before releasing
+
+1. Review and merge each SDK PR listed in [RELEASE_MATRIX.md](RELEASE_MATRIX.md). Record the resulting merge commits.
+2. Update the immutable SHA pins in `test/sdk-matrix.json` and the release matrix, then require all conformance jobs to pass again. Review the exact commits that will be tagged.
+3. Check registry ownership and configure credentials in GitHub Actions secrets or the authorized organization secrets available to each repository. Never paste credentials into source or logs.
+4. Verify the target versions in `test/registry-targets.json` against each package manifest. Check existing registry versions before choosing a tag.
+
+## Distribution and credentials
+
+| SDK | Target | Required setup |
+| --- | --- | --- |
+| JavaScript | npm `@veiled-org/js` 2.1.1 | `NPM_TOKEN` with package publish access |
+| Python | PyPI `veiled.py` 0.1.0a2 | Configure a PyPI trusted publisher for repository `veiled-official/veiled.py`, workflow `release.yml`, environment `pypi` |
+| Rust | crates.io `veiled-rs` 0.1.0 | `CARGO_REGISTRY_TOKEN` |
+| .NET | NuGet `Veiled.Net` and `Veiled.Net.DiscordCompat` 1.0.0 | `NUGET_API_KEY` scoped to both packages |
+| Java | Maven Central `lol.veiled:veiled-java` 1.0.0 | Verified namespace and four Maven/GPG secrets below |
+| Go | Go module 0.1.0 | Versioned Git tag, GitHub release workflow |
+| C++ | GitHub release 0.1.0 | GitHub Actions contents write permission |
+| C | GitHub release 0.1.0 | GitHub Actions contents write permission |
+| PHP | Packagist `veiled-official/veiled-php` 0.1.0 | Register the GitHub repository on Packagist and enable its GitHub hook |
+| Ruby | RubyGems `veiled` 0.2.0 | `RUBYGEMS_API_KEY` |
+| Kotlin | Maven Central `lol.veiled:veiled-kt` 1.0.0 | Verified namespace and four Maven/GPG secrets below |
+| Elixir | Hex `veiled` 0.2.0 | `HEX_API_KEY` with package publication rights |
+
+Java and Kotlin require `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY` and `MAVEN_GPG_PASSPHRASE`. The username and password are a Central Portal user token. Use the signing key authorized for the namespace.
+
+## Publish and verify
+
+For JavaScript and Python, create and publish a GitHub Release with the matching `vVERSION` tag on the reviewed commit. Their workflows listen for the release publication event. For the other SDKs, push the matching tag on the reviewed commit and monitor the tag-triggered workflow. The Go and PHP version tags also determine module and Composer versions. Avoid creating duplicate releases while a workflow is running.
+
+A release created with a repository's `GITHUB_TOKEN` generally does not trigger another workflow. Publish the JS/Python release through an authorized user or an appropriately scoped GitHub App token when the published event must start the registry workflow.
+
+After each workflow completes, run `node test/verify-registry.mjs` from this repository. The command exits nonzero until every planned public coordinate is verified. Registry propagation can take time. Investigate errors before retrying a publish, since many registries prohibit overwriting a version. Verify clean installs from the intended registry and retain workflow logs and artifact checksums.
+
+Veiled Presence 0.1.3 is distributed separately through GitHub Releases, VS Code Marketplace and Open VSX. Its publishing workflow uses `VSCE_PAT` and `OVSX_PAT` for subsequent versions. Verify both listings and install the VSIX in a supported editor after release.
+
+See [Packagist setup](https://packagist.org/about) for registration and webhook configuration.
