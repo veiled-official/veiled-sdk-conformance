@@ -1,0 +1,18 @@
+[
+  {"sdk":"veiled.js","kind":"npm","package":"@veiled-org/js","version":"2.1.1","repo":"veiled.js"},
+  {"sdk":"veiled.py","kind":"pypi","package":"veiled.py","version":"0.1.0a2","repo":"veiled.py"},
+  {"sdk":"veiled.rs","kind":"cargo","package":"veiled-rs","version":"0.1.0","repo":"veiled.rs"},
+  {"sdk":"Veiled.Net","kind":"nuget","package":"veiled.net","version":"1.0.0","repo":"Veiled.Net"},
+  {"sdk":"Veiled.Net.DiscordCompat","kind":"nuget","package":"veiled.net.discordcompat","version":"1.0.0","repo":"Veiled.Net"},
+  {"sdk":"veiled-java","kind":"maven","package":"lol.veiled:veiled-java","version":"1.0.0","repo":"veiled-java"},
+  {"sdk":"veiled.go","kind":"go","package":"github.com/veiled-official/veiled.go","version":"0.1.0","repo":"veiled.go"},
+  {"sdk":"veiled.cpp","kind":"github","version":"0.1.1","repo":"veiled.cpp","assets":["veiled-cpp-v{version}-linux-x86_64.tar.gz","SHA256SUMS.txt"]},
+  {"sdk":"veiled.c","kind":"github","version":"0.1.0","repo":"veiled.c","assets":["veiled-c-v{version}-linux-x86_64.tar.gz","SHA256SUMS.txt"]},
+  {"sdk":"veiled-php","kind":"composer","package":"veiled-official/veiled-php","version":"0.1.0","repo":"veiled-php"},
+  {"sdk":"veiled.rb","kind":"rubygems","package":"veiled","version":"0.2.0","repo":"veiled.rb"},
+  {"sdk":"veiled.kt","kind":"maven","package":"lol.veiled:veiled-kt","version":"1.0.0","repo":"veiled.kt"},
+  {"sdk":"veiled_ex","kind":"hex","package":"veiled","version":"0.2.1","repo":"veiled_ex"},
+  {"sdk":"veiled-presence","kind":"github","version":"0.1.3","repo":"veiled-presence","assets":["*.vsix"]},
+  {"sdk":"veiled-presence-open-vsx","kind":"openvsx","package":"veiled-official/veiled-presence","version":"0.1.3","repo":"veiled-presence"},
+  {"sdk":"veiled-presence-vscode","kind":"vscode","package":"veiled-official.veiled-presence","version":"0.1.3","repo":"veiled-presence"}
+]
