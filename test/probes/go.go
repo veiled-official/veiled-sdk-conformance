@@ -61,6 +61,16 @@ func run() error {
         case <-time.After(5*time.Millisecond):
         }
     }
-    if err := gateway.SendResume(); err != nil { return err }
+    session := gateway.SessionID()
+    sequence := gateway.Sequence()
+    gateway.Close()
+    resumed := veiled.NewGatewayClient(veiled.GatewayConfig{
+        Token: os.Getenv("BOT_TOKEN"), GatewayURL: os.Getenv("GATEWAY_URL"), Intents: veiled.IntentGuilds,
+        OnDispatch: func(name string, data json.RawMessage) { events <- name },
+        OnError: func(err error) { errs <- err },
+    })
+    resumed.SetSessionState(session, sequence)
+    if err := resumed.Connect(ctx); err != nil { return err }
+    defer resumed.Close()
     return wait("RESUMED")
 }
