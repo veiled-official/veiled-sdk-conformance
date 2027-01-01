@@ -9,9 +9,18 @@ import { pathToFileURL } from 'node:url';
 const require = createRequire(path.join(process.env.SDK_DIR, 'package.json'));
 const { Server } = require('socket.io');
 const { Client, Events, GatewayIntentBits } = await import(pathToFileURL(path.join(process.env.SDK_PACKAGE_DIR || process.env.SDK_DIR, 'dist/index.js')));
+const requests = [];
 const server = createServer((request, response) => {
   response.setHeader('content-type', 'application/json');
-  if (request.url === '/api/v1/bots/@me') {
+  if (request.method === 'POST' && request.url?.startsWith('/api/v1/interactions/commands/')) {
+    const chunks = [];
+    request.on('data', chunk => chunks.push(chunk));
+    request.on('end', () => {
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      requests.push({ path: request.url, body });
+      response.end(JSON.stringify({ acknowledged: true, ephemeral: true, interactionId: 'i1' }));
+    });
+  } else if (request.url === '/api/v1/bots/@me') {
     response.end(JSON.stringify({ user: { id: '100001', username: 'contract', isBot: true }, application: { id: '100001', name: 'contract' } }));
   } else if (request.url === '/api/v1/bots/@me/rooms') {
     response.end(JSON.stringify({ rooms: [] }));
@@ -60,6 +69,26 @@ try {
   connections[1].emit('CONTRACT_EVENT', { gateway_event_id: 'event-2', gateway_event_replayed: true });
   for (let i = 0; i < 200 && !acknowledgements.includes('event-2'); i++) await delay(10);
   assert.deepEqual(acknowledgements, ['event-1', 'event-2']);
+  const received = once(client, Events.InteractionCreate, { signal: deadline });
+  const user = { id: 'user-2', username: 'mara', global_name: 'Mara', avatar: null };
+  connections[1].emit('INTERACTION_CREATE', {
+    id: 'i1', interaction_id: 'i1', application_id: 'app-1', type: 2,
+    issued_at: '2026-01-02T03:04:05.000Z', token: 'private-token',
+    channel_id: 'lane-1', guild_id: 'room-1', user,
+    member: { user, nick: 'M', roles: [], joined_at: '2026-01-01T00:00:00.000Z' },
+    data: { id: 'c1', name: 'ping', type: 1, options: [] },
+  });
+  const [interaction] = await received;
+  assert.equal(interaction.isChatInputCommand(), true);
+  assert.equal(interaction.commandName, 'ping');
+  assert.equal(JSON.stringify(interaction).includes('private-token'), false);
+  await interaction.deferReply({ ephemeral: true });
+  await interaction.editReply('done');
+  await assert.rejects(interaction.reply('duplicate'));
+  assert.deepEqual(requests.map(item => item.body), [
+    { type: 'defer', ephemeral: true },
+    { type: 'reply', content: 'done', ephemeral: true },
+  ]);
 } finally {
   client.destroy();
   await new Promise((resolve) => io.close(resolve));
