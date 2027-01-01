@@ -8,7 +8,7 @@
   {"name":"veiled.cpp","repo":"veiled-official/veiled.cpp","sha":"5f176e2e351520174db4596974d8a9c38f54ac40","pr":4,"globs":["CMakeLists.txt","include","src"],"probe":"cpp"},
   {"name":"veiled.c","repo":"veiled-official/veiled.c","sha":"67537a79e7110269201824ecbba521e2aa4c8dca","pr":3,"globs":["CMakeLists.txt","include","src"],"probe":"c"},
   {"name":"veiled-php","repo":"veiled-official/veiled-php","sha":"f28b421a4b4d677ddd3e26013005837d427dd447","pr":3,"globs":["composer.json","src"],"probe":"php"},
-  {"name":"veiled.rb","repo":"veiled-official/veiled.rb","sha":"2360c995ffca958590f4b43538d5a6ba51cd77e5","pr":3,"globs":["*.gemspec","lib"],"probe":"ruby"},
+  {"name":"veiled.rb","repo":"veiled-official/veiled.rb","sha":"6b55dac1c32c0f962633703d2aad26d749733065","pr":4,"globs":["*.gemspec","lib"],"probe":"ruby"},
   {"name":"veiled.kt","repo":"veiled-official/veiled.kt","sha":"939c74a951f2bc7a89fca71395eb24bc51ba5d83","pr":3,"globs":["build.gradle.kts","src"],"probe":"kotlin"},
   {"name":"veiled_ex","repo":"veiled-official/veiled_ex","sha":"5669d1f05b6e5ca37a75a203ab16695edb636b60","pr":5,"globs":["mix.exs","lib"],"probe":"elixir"}
 ]
