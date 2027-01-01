@@ -11,6 +11,8 @@ if (getenv('SDK_PACKAGED') === '1') {
 
 $api = new Veiled\RestClient(getenv('BOT_TOKEN'), getenv('SERVER_URL') . '/api/v10');
 if ($api->getCurrentUser()['id'] !== '100001') throw new RuntimeException('get me');
+if ($api->getGuild('200001')['id'] !== '200001' ||
+    $api->getChannel('400001')['id'] !== '400001') throw new RuntimeException('guild or channel');
 $message = $api->createMessage('400001', ['content' => 'contract']);
 $edited = $api->editMessage('400001', $message['id'], ['content' => 'edited']);
 if ($edited['content'] !== 'edited') throw new RuntimeException('edit message');

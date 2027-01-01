@@ -1,5 +1,7 @@
 api = Veiled.REST.new(System.fetch_env!("BOT_TOKEN"), base_url: System.fetch_env!("SERVER_URL") <> "/api/v10")
 {:ok, %{"id" => "100001"}} = Veiled.REST.get_current_user(api)
+{:ok, %{"id" => "200001"}} = Veiled.REST.get_guild(api, "200001")
+{:ok, %{"id" => "400001"}} = Veiled.REST.get_channel(api, "400001")
 {:ok, %{"id" => id}} = Veiled.REST.create_message(api, "400001", %{"content" => "contract"})
 {:ok, %{"content" => "edited"}} = Veiled.REST.edit_message(api, "400001", id, %{"content" => "edited"})
 {:ok, _} = Veiled.REST.delete_message(api, "400001", id)

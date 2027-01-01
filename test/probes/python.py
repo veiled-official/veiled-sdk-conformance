@@ -14,6 +14,8 @@ if os.environ.get('SDK_PACKAGED') == '1':
 async def main() -> None:
     async with VeiledV10Client(os.environ['BOT_TOKEN'], base_url=os.environ['SERVER_URL'] + '/api/v10') as client:
         assert (await client.get_current_user())['id'] == '100001'
+        assert (await client.get_guild('200001'))['id'] == '200001'
+        assert (await client.get_channel('400001'))['id'] == '400001'
         message = await client.create_message('400001', content='contract')
         assert (await client.edit_message('400001', message['id'], content='edited'))['content'] == 'edited'
         await client.delete_message('400001', message['id'])

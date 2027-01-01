@@ -11,6 +11,10 @@ var baseUrl = Environment.GetEnvironmentVariable("SERVER_URL") + "/api/v10";
 using var api = new VeiledRestClient(Environment.GetEnvironmentVariable("BOT_TOKEN")!, baseUrl);
 using var me = await api.GetCurrentUserAsync();
 if (me.RootElement.GetProperty("id").GetString() != "100001") throw new Exception("get me");
+using var guild = await api.GetGuildAsync("200001");
+using var channel = await api.GetChannelAsync("400001");
+if (guild.RootElement.GetProperty("id").GetString() != "200001" ||
+    channel.RootElement.GetProperty("id").GetString() != "400001") throw new Exception("guild or channel");
 using var message = await api.CreateMessageAsync("400001", new { content = "contract" });
 var id = message.RootElement.GetProperty("id").GetString()!;
 using var edited = await api.EditMessageAsync("400001", id, new { content = "edited" });

@@ -29,6 +29,10 @@ int main(void) {
     veiled_response_t response = {0};
     if (veiled_get_current_user(api, &response) != VEILED_OK || !id_of(response.body, id, sizeof(id)) || strcmp(id, "100001")) return 3;
     veiled_response_free(&response);
+    if (veiled_get_guild(api, "200001", &response) != VEILED_OK || !id_of(response.body, id, sizeof(id)) || strcmp(id, "200001")) return 20;
+    veiled_response_free(&response);
+    if (veiled_get_channel(api, "400001", &response) != VEILED_OK || !id_of(response.body, id, sizeof(id)) || strcmp(id, "400001")) return 21;
+    veiled_response_free(&response);
     if (veiled_create_message(api, "400001", "{\"content\":\"contract\"}", &response) != VEILED_OK || !id_of(response.body, id, sizeof(id))) return 4;
     veiled_response_free(&response);
     if (veiled_edit_message(api, "400001", id, "{\"content\":\"edited\"}", &response) != VEILED_OK || !strstr(response.body, "edited")) return 5;

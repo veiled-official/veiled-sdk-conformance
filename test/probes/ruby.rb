@@ -2,6 +2,7 @@ require ENV['SDK_PACKAGED'] == '1' ? 'veiled' : File.join(ENV.fetch('SDK_DIR'), 
 
 api = Veiled::RestClient.new(ENV.fetch('BOT_TOKEN'), api_base: ENV.fetch('SERVER_URL') + '/api/v10')
 raise 'get me' unless api.get_current_user.fetch('id') == '100001'
+raise 'guild or channel' unless api.get_guild('200001')['id'] == '200001' && api.get_channel('400001')['id'] == '400001'
 message = api.create_message('400001', { content: 'contract' })
 edited = api.edit_message('400001', message.fetch('id'), { content: 'edited' })
 raise 'edit message' unless edited.fetch('content') == 'edited'

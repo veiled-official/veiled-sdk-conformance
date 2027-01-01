@@ -230,7 +230,7 @@ for (const sdk of matrix.filter((entry) => entry.probe && (!names || names.inclu
         },
       });
       assert.ok(baseUrl.endsWith('/api/v10'));
-      for (const scenario of ['auth', 'unauthorized', 'get_me', 'create_message', 'edit_message', 'delete_message', 'rate_limit_retry']) {
+      for (const scenario of ['auth', 'unauthorized', 'get_me', 'get_guild', 'get_channel', 'create_message', 'edit_message', 'delete_message', 'rate_limit_retry']) {
         assert.ok(server.hits.has(scenario), `${sdk.name} did not exercise ${scenario}`);
       }
       if (['go', 'java', 'dotnet', 'python', 'rust', 'php', 'ruby', 'kotlin', 'elixir'].includes(sdk.probe)) {

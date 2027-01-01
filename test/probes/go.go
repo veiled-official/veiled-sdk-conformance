@@ -23,6 +23,10 @@ func run() error {
     client := veiled.NewClient(os.Getenv("BOT_TOKEN"), veiled.WithAPIBase(os.Getenv("SERVER_URL")+"/api/v10"))
     me, err := client.GetCurrentUser(ctx)
     if err != nil || me.ID != "100001" { return fmt.Errorf("get me: %v", err) }
+    guild, err := client.GetGuild(ctx, "200001")
+    if err != nil || guild.ID != "200001" { return fmt.Errorf("get guild: %v", err) }
+    channel, err := client.GetChannel(ctx, "400001")
+    if err != nil || channel.ID != "400001" { return fmt.Errorf("get channel: %v", err) }
     msg, err := client.CreateMessage(ctx, "400001", veiled.MessageCreateParams{Content: "contract"})
     if err != nil { return err }
     content := "edited"

@@ -17,6 +17,8 @@ int main() {
     std::string base = std::string(std::getenv("SERVER_URL")) + "/api/v10";
     veiled::RestClient api(std::getenv("BOT_TOKEN"), base);
     if (id_of(api.get_current_user().body) != "100001") return 1;
+    if (id_of(api.get_guild("200001").body) != "200001" ||
+        id_of(api.get_channel("400001").body) != "400001") return 20;
     auto id = id_of(api.create_message("400001", R"({"content":"contract"})").body);
     if (api.edit_message("400001", id, R"({"content":"edited"})").body.find("edited") == std::string::npos) return 2;
     if (api.delete_message("400001", id).status != 204) return 3;

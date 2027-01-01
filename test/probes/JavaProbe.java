@@ -10,6 +10,8 @@ class JavaProbe {
         String base = System.getenv("SERVER_URL") + "/api/v10";
         try (var api = new VeiledRestClient(System.getenv("BOT_TOKEN"), base)) {
             if (!"100001".equals(api.getCurrentUser().get("id"))) throw new AssertionError("get me");
+            if (!"200001".equals(api.getGuild("200001").get("id")) ||
+                !"400001".equals(api.getChannel("400001").get("id"))) throw new AssertionError("guild or channel");
             var message = api.createMessage("400001", "contract");
             String id = (String) message.get("id");
             if (!"edited".equals(api.editMessage("400001", id, Map.of("content", "edited")).get("content")))

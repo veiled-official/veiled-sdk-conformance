@@ -7,6 +7,8 @@ async fn main() {
     let base = format!("{}/api/v10", std::env::var("SERVER_URL").unwrap());
     let api = VeiledRestClient::from_config(VeiledConfig::new(std::env::var("BOT_TOKEN").unwrap()).with_api_base(&base));
     assert_eq!(api.get_current_user().await.unwrap().id, "100001");
+    assert_eq!(api.get_guild("200001").await.unwrap().id, "200001");
+    assert_eq!(api.get_channel("400001").await.unwrap().id, "400001");
     let message = api.create_message("400001", &json!({"content":"contract"})).await.unwrap();
     let edited = api.edit_message("400001", &message.id, &json!({"content":"edited"})).await.unwrap();
     assert_eq!(edited.content, "edited");
