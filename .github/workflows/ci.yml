@@ -38,6 +38,16 @@ jobs:
         env:
           SDK_NAME: ${{ matrix.sdk }}
         run: node test/sdk-pin.mjs "$SDK_NAME" "$(git -C "sdks/$SDK_NAME" rev-parse HEAD)"
+      - name: Lint pinned SDK workflows
+        env:
+          SDK_NAME: ${{ matrix.sdk }}
+        run: |
+          set -euo pipefail
+          archive=actionlint_1.7.12_linux_amd64.tar.gz
+          curl --fail --silent --show-error --location "https://github.com/rhysd/actionlint/releases/download/v1.7.12/$archive" -o "$RUNNER_TEMP/$archive"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -no-color -shellcheck= -pyflakes= "sdks/$SDK_NAME/.github/workflows/"*.yml
       - name: Verify release targets match source
         env:
           SDK_NAME: ${{ matrix.sdk }}
