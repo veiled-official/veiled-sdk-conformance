@@ -6,7 +6,7 @@ Shared OpenAPI 3.1 and Gateway v10 specifications and executable SDK smoke contr
 - `spec/bot-v10.openapi.json` — Live Veiled REST v10 OpenAPI 3.1 specification (95 paths, 162 operations).
 - `spec/gateway-v10.schema.json` — Canonical Raw Gateway v10 opcodes, close codes, intents, and dispatch events.
 - `server/conformance-server.mjs` — Zero-dependency Node 22 REST v10 + Raw Gateway v10 (`json` & `zlib-stream`) conformance server.
-- `test/repository-matrix.mjs` — Verifies all twelve official SDK repositories and their declared source layouts from clean shallow clones.
+- `test/repository-matrix.mjs` — Verifies all twelve official SDK repositories and their declared source layouts from clean shallow checkouts of the pinned commits.
 - `test/live-sdk-contracts.mjs` and `test/probes/` — Load or compile each SDK and exercise authenticated current-user lookup, message create/edit/delete, 429 retry and unauthorized error handling against a fresh server. The Go probe also checks compressed Gateway identify, heartbeat acknowledgement and resume.
 
 ## Run
