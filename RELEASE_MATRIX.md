@@ -21,7 +21,7 @@ The proposed Java and Kotlin Central workflows require `MAVEN_CENTRAL_USERNAME`,
 
 Every release should use the intended versioned tag, retain successful CI evidence and verify the actual published artifact. Python and the proposed JavaScript publishing workflow are triggered by a published GitHub Release, while the other release workflows are tag-triggered.
 
-Shared CI runs live REST smoke contracts for all twelve SDKs. Python, Rust, .NET, Java, Go, PHP, Ruby, Kotlin and Elixir additionally exercise compressed Gateway identify, heartbeat acknowledgement and fresh-connection resume. JavaScript exercises native Socket.IO authentication, event acknowledgement and reconnect. C and C++ verify native Gateway payload handling and compressed framing without a live socket driver. Full Gateway, interaction, voice, migration and endpoint parity require additional tests.
+Shared CI builds and consumes local candidate distributions for all twelve SDKs and runs live REST smoke contracts against them. Python, Rust, .NET, Java, Go, PHP, Ruby, Kotlin and Elixir additionally exercise compressed Gateway identify, heartbeat acknowledgement and fresh-connection resume. JavaScript exercises native Socket.IO authentication, event acknowledgement and reconnect. C and C++ verify native Gateway payload handling and compressed framing without a live socket driver. Full Gateway, interaction, voice, migration and endpoint parity require additional tests.
 
 ## Guide hosting
 

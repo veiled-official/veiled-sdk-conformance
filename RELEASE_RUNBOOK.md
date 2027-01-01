@@ -40,7 +40,7 @@ For JavaScript and Python, create and publish a GitHub Release with the matching
 
 A release created with a repository's `GITHUB_TOKEN` generally does not trigger another workflow. Publish the JS/Python release through an authorized user or an appropriately scoped GitHub App token when the published event must start the registry workflow.
 
-After each workflow completes, run `node test/verify-registry.mjs` from this repository. The command exits nonzero until every planned public coordinate is verified. Registry propagation can take time. Investigate errors before retrying a publish, since many registries prohibit overwriting a version. Verify clean installs from the intended registry and retain workflow logs and artifact checksums.
+After each workflow completes, run `node test/verify-registry.mjs` from this repository. The command exits nonzero until every planned public coordinate is verified. Registry propagation can take time. Investigate errors before retrying a publish, since many registries prohibit overwriting a version. Verify clean installs from the intended registry and retain workflow logs and artifact checksums. Pre-release CI consumes locally built candidate distributions; it cannot prove that a public registry serves the same artifact.
 
 Veiled Presence 0.1.3 is distributed separately through GitHub Releases, VS Code Marketplace and Open VSX. Its publishing workflow uses `VSCE_PAT` and `OVSX_PAT` for subsequent versions. Verify both listings and install the VSIX in a supported editor after release.
 
