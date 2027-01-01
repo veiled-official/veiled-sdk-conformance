@@ -12,7 +12,7 @@ const { Client, Events, GatewayIntentBits } = await import(pathToFileURL(path.jo
 const requests = [];
 const server = createServer((request, response) => {
   response.setHeader('content-type', 'application/json');
-  if (request.method === 'POST' && request.url?.startsWith('/api/v1/interactions/commands/')) {
+  if (request.method === 'POST' && request.url?.startsWith('/api/v1/interactions/')) {
     const chunks = [];
     request.on('data', chunk => chunks.push(chunk));
     request.on('end', () => {
@@ -85,9 +85,48 @@ try {
   await interaction.deferReply({ ephemeral: true });
   await interaction.editReply('done');
   await assert.rejects(interaction.reply('duplicate'));
+  const receive = async (id, type, data, extra = {}) => {
+    const next = once(client, Events.InteractionCreate, { signal: deadline });
+    connections[1].emit('INTERACTION_CREATE', {
+      id, application_id: 'app-1', type, issued_at: '2026-01-02T03:04:05.000Z',
+      channel_id: 'lane-1', guild_id: 'room-1', user,
+      member: { user, roles: [], joined_at: '2026-01-01T00:00:00.000Z' }, data, ...extra,
+    });
+    return (await next)[0];
+  };
+  const button = await receive('i2', 3, { component_type: 2, custom_id: 'go' },
+    { message: { id: 'm1', channel_id: 'lane-1' } });
+  assert.equal(button.isButton(), true);
+  assert.equal(button.customId, 'go');
+  await button.deferUpdate();
+  const select = await receive('i3', 3, { component_type: 3, custom_id: 'pick', values: ['a'] },
+    { message: { id: 'm1', channel_id: 'lane-1' } });
+  assert.equal(select.isStringSelectMenu(), true);
+  assert.deepEqual(select.values, ['a']);
+  const modal = await receive('i4', 5, { custom_id: 'form',
+    components: [{ type: 18, component: { type: 4, custom_id: 'text', value: 'hello' } }] });
+  assert.equal(modal.isModalSubmit(), true);
+  assert.equal(modal.fields.getTextInputValue('text'), 'hello');
+  await modal.reply({ content: 'saved', ephemeral: true });
+  const autocomplete = await receive('i5', 4, { id: 'c1', name: 'ping', type: 1,
+    options: [{ name: 'query', type: 3, value: 'he', focused: true }] });
+  assert.equal(autocomplete.isAutocomplete(), true);
+  assert.equal(autocomplete.options.getFocused(), 'he');
+  await autocomplete.respond([{ name: 'Hello', value: 'hello' }]);
+  await assert.rejects(autocomplete.respond([]));
+  assert.deepEqual(requests.map(item => item.path), [
+    '/api/v1/interactions/commands/i1/callback',
+    '/api/v1/interactions/commands/i1/callback',
+    '/api/v1/interactions/i2/callback',
+    '/api/v1/interactions/commands/i4/callback',
+    '/api/v1/interactions/commands/i5/callback',
+  ]);
   assert.deepEqual(requests.map(item => item.body), [
     { type: 'defer', ephemeral: true },
     { type: 'reply', content: 'done', ephemeral: true },
+    { type: 'defer', ephemeral: false },
+    { type: 'reply', content: 'saved', ephemeral: true },
+    { type: 'autocomplete', choices: [{ name: 'Hello', value: 'hello' }] },
   ]);
 } finally {
   client.destroy();
