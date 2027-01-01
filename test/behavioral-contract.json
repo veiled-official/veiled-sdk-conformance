@@ -1,0 +1,150 @@
+{
+  "version": "1.0.0",
+  "title": "Veiled Bot SDK 18-Point Behavioral Conformance Contract",
+  "areas": [
+    {
+      "id": "B01",
+      "name": "client_initialization",
+      "category": "lifecycle",
+      "description": "Client initialization with bot token, configurable REST base URL, Gateway URL, and intents without requiring live production network access.",
+      "scenarios": ["auth", "get_me"],
+      "required": true
+    },
+    {
+      "id": "B02",
+      "name": "bot_auth_headers",
+      "category": "rest",
+      "description": "Sends Authorization: Bot <token>, optional X-Audit-Log-Reason header, and rejects/surfaces 401 Unauthorized on invalid credentials.",
+      "scenarios": ["auth", "audit_log_reason"],
+      "required": true
+    },
+    {
+      "id": "B03",
+      "name": "rest_paths_and_methods",
+      "category": "rest",
+      "description": "Constructs canonical /api/v10/... paths and HTTP methods (GET, POST, PUT, PATCH, DELETE) matching spec/bot-v10.openapi.json.",
+      "scenarios": ["get_me", "get_guild", "get_channel"],
+      "required": true
+    },
+    {
+      "id": "B04",
+      "name": "serialization_and_decoding",
+      "category": "rest",
+      "description": "Correctly encodes/decodes JSON payloads, multipart/form-data file uploads, data-URI avatars, and empty 204 No Content responses.",
+      "scenarios": ["create_message", "delete_message", "multipart_upload", "data_uri_avatar"],
+      "required": true
+    },
+    {
+      "id": "B05",
+      "name": "message_crud_and_pagination",
+      "category": "rest",
+      "description": "Creates, fetches, lists (with limit/before/after pagination), edits, and deletes channel messages.",
+      "scenarios": ["create_message", "get_message", "list_messages", "edit_message", "delete_message"],
+      "required": true
+    },
+    {
+      "id": "B06",
+      "name": "room_lane_role_member_ops",
+      "category": "rest",
+      "description": "Executes guild (room), channel (lane), role, member (join/patch/flags), prune, bulk-ban, audit-log, automod, soundboard, and stage operations.",
+      "scenarios": ["get_guild", "get_channel", "list_roles", "create_role", "list_channels", "create_channel", "guilds_join", "patch_member", "bulk_ban", "guild_prune", "audit_logs", "automod_create", "soundboard_create", "stage_create"],
+      "required": true
+    },
+    {
+      "id": "B07",
+      "name": "application_commands",
+      "category": "rest",
+      "description": "Registers global/guild application commands and updates v2 command permissions.",
+      "scenarios": ["register_commands", "command_permissions_v2"],
+      "required": true
+    },
+    {
+      "id": "B08",
+      "name": "interactions_ack_defer_edit_followup",
+      "category": "rest",
+      "description": "Handles interaction callback acknowledgement/deferral, editing/fetching/deleting @original responses, and webhook followups.",
+      "scenarios": ["interaction_callback", "interaction_get_original", "interaction_edit_original", "interaction_delete_original", "webhook_execute"],
+      "required": true
+    },
+    {
+      "id": "B09",
+      "name": "error_normalization",
+      "category": "resilience",
+      "description": "Normalizes HTTP 400/401/403/404/429 responses (including Discord/Veiled error code 50035 on oversized snowflakes) into typed SDK errors.",
+      "scenarios": ["oversized_id_400"],
+      "required": true
+    },
+    {
+      "id": "B10",
+      "name": "rate_limit_429_retry",
+      "category": "resilience",
+      "description": "Honors HTTP 429 retry_after / Retry-After and X-RateLimit-* bucket headers, retrying automatically and succeeding on the follow-up attempt.",
+      "scenarios": ["rate_limit_retry"],
+      "required": true
+    },
+    {
+      "id": "B11",
+      "name": "permission_bitfields_and_large_ints",
+      "category": "rest",
+      "description": "Preserves 64-bit snowflake IDs and permission bitfields without floating-point precision loss or integer overflow.",
+      "scenarios": ["list_roles", "create_role", "oversized_id_400"],
+      "required": true
+    },
+    {
+      "id": "B12",
+      "name": "gateway_hello_identify_heartbeat_ack",
+      "category": "gateway",
+      "description": "Completes WebSocket upgrade, processes HELLO (op 10), sends IDENTIFY (op 2), receives READY (op 0), and exchanges HEARTBEAT (op 1) / HEARTBEAT_ACK (op 11).",
+      "scenarios": ["gateway_identify", "gateway_heartbeat"],
+      "required": true
+    },
+    {
+      "id": "B13",
+      "name": "dispatch_ordering_and_seq_tracking",
+      "category": "gateway",
+      "description": "Preserves dispatch arrival order and tracks monotonically increasing sequence numbers (s) across READY, GUILD_MEMBERS_CHUNK, and live events.",
+      "scenarios": ["gateway_dispatch", "gateway_request_members"],
+      "required": true
+    },
+    {
+      "id": "B14",
+      "name": "reconnect_resume_invalid_session",
+      "category": "gateway",
+      "description": "Handles RECONNECT (op 7), sends RESUME (op 6) with session_id and last seq to receive replayed events + RESUMED, and handles INVALID_SESSION (op 9).",
+      "scenarios": ["gateway_reconnect", "gateway_resume", "gateway_invalid_session"],
+      "required": true
+    },
+    {
+      "id": "B15",
+      "name": "intents_and_event_routing",
+      "category": "gateway",
+      "description": "Encodes canonical Gateway v10 intent bitfields in IDENTIFY and routes typed dispatch events to registered handlers.",
+      "scenarios": ["gateway_intents", "gateway_dispatch"],
+      "required": true
+    },
+    {
+      "id": "B16",
+      "name": "compression_zlib_stream",
+      "category": "gateway",
+      "description": "Supports continuous zlib-stream transport compression (0x00 0x00 0xff 0xff sync-flush framing) across consecutive Gateway frames.",
+      "scenarios": ["gateway_zlib_stream"],
+      "required": true
+    },
+    {
+      "id": "B17",
+      "name": "explicit_unsupported_errors",
+      "category": "resilience",
+      "description": "Raises explicit, well-typed errors for unsupported operations, invalid close codes (e.g. 4004 auth failure), or unimplemented compatibility shims rather than silent no-ops.",
+      "scenarios": ["gateway_auth_failed"],
+      "required": true
+    },
+    {
+      "id": "B18",
+      "name": "timeouts_and_cleanup",
+      "category": "lifecycle",
+      "description": "Enforces request/connection timeouts and cleanly closes HTTP pools, WebSocket connections, heartbeat timers, and background tasks on shutdown.",
+      "scenarios": ["gateway_heartbeat"],
+      "required": true
+    }
+  ]
+}

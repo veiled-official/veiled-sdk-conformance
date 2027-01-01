@@ -1,14 +1,158 @@
 [
-  {"name":"veiled.js","repo":"veiled-official/veiled.js","globs":["package.json","src"]},
-  {"name":"veiled.py","repo":"veiled-official/veiled.py","globs":["pyproject.toml","src"]},
-  {"name":"veiled.rs","repo":"veiled-official/veiled.rs","globs":["Cargo.toml","src"]},
-  {"name":"Veiled.Net","repo":"veiled-official/Veiled.Net","globs":["*.sln","src"]},
-  {"name":"veiled-java","repo":"veiled-official/veiled-java","globs":["pom.xml","src"]},
-  {"name":"veiled.go","repo":"veiled-official/veiled.go","globs":["go.mod","*.go"]},
-  {"name":"veiled.cpp","repo":"veiled-official/veiled.cpp","globs":["CMakeLists.txt","include","src"]},
-  {"name":"veiled.c","repo":"veiled-official/veiled.c","globs":["CMakeLists.txt","include","src"]},
-  {"name":"veiled-php","repo":"veiled-official/veiled-php","globs":["composer.json","src"]},
-  {"name":"veiled.rb","repo":"veiled-official/veiled.rb","globs":["*.gemspec","lib"]},
-  {"name":"veiled.kt","repo":"veiled-official/veiled.kt","globs":["build.gradle.kts","src"]},
-  {"name":"veiled_ex","repo":"veiled-official/veiled_ex","globs":["mix.exs","lib"]}
+  {
+    "name": "veiled.js",
+    "language": "JavaScript",
+    "repo": "veiled-official/veiled.js",
+    "globs": ["package.json", "src"],
+    "runner": {
+      "serverMode": "env",
+      "commands": [
+        "npm ci",
+        "npm test"
+      ]
+    }
+  },
+  {
+    "name": "veiled.py",
+    "language": "Python",
+    "repo": "veiled-official/veiled.py",
+    "globs": ["pyproject.toml", "src"],
+    "runner": {
+      "serverMode": "env",
+      "commands": [
+        "uv sync --locked",
+        "uv run pytest"
+      ]
+    }
+  },
+  {
+    "name": "veiled.rs",
+    "language": "Rust",
+    "repo": "veiled-official/veiled.rs",
+    "globs": ["Cargo.toml", "src"],
+    "runner": {
+      "serverMode": "sibling-spawn",
+      "commands": [
+        "cargo test"
+      ]
+    }
+  },
+  {
+    "name": "Veiled.Net",
+    "language": ".NET",
+    "repo": "veiled-official/Veiled.Net",
+    "globs": ["*.sln", "src"],
+    "runner": {
+      "serverMode": "sibling-spawn",
+      "commands": [
+        "dotnet restore Veiled.Net.sln",
+        "dotnet build Veiled.Net.sln --no-restore -c Release -warnaserror",
+        "dotnet test Veiled.Net.sln --no-build -c Release"
+      ]
+    }
+  },
+  {
+    "name": "veiled-java",
+    "language": "Java",
+    "repo": "veiled-official/veiled-java",
+    "globs": ["pom.xml", "src"],
+    "runner": {
+      "serverMode": "sibling-spawn",
+      "commands": [
+        "mkdir -p target/classes target/test-classes",
+        "javac -Xlint:all -Werror --release 21 -d target/classes $(find src/main/java -name '*.java')",
+        "javac -Xlint:all -Werror --release 21 -cp target/classes -d target/test-classes $(find src/test/java -name '*.java')",
+        "java -cp target/classes:target/test-classes lol.veiled.sdk.VeiledConformanceTest"
+      ]
+    }
+  },
+  {
+    "name": "veiled.kt",
+    "language": "Kotlin",
+    "repo": "veiled-official/veiled.kt",
+    "globs": ["build.gradle.kts", "src"],
+    "runner": {
+      "serverMode": "env",
+      "commands": [
+        "gradle test check --no-daemon"
+      ]
+    }
+  },
+  {
+    "name": "veiled.go",
+    "language": "Go",
+    "repo": "veiled-official/veiled.go",
+    "globs": ["go.mod", "*.go"],
+    "runner": {
+      "serverMode": "env",
+      "commands": [
+        "go test -v -race ./..."
+      ]
+    }
+  },
+  {
+    "name": "veiled.cpp",
+    "language": "C++",
+    "repo": "veiled-official/veiled.cpp",
+    "globs": ["CMakeLists.txt", "include", "src"],
+    "runner": {
+      "serverMode": "env",
+      "commands": [
+        "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVEILED_STRICT_WARNINGS=ON",
+        "cmake --build build -j",
+        "ctest --test-dir build --output-on-failure"
+      ]
+    }
+  },
+  {
+    "name": "veiled.c",
+    "language": "C",
+    "repo": "veiled-official/veiled.c",
+    "globs": ["CMakeLists.txt", "include", "src"],
+    "runner": {
+      "serverMode": "env",
+      "commands": [
+        "cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DVEILED_WARNINGS_AS_ERRORS=ON -DVEILED_ENABLE_SANITIZERS=ON",
+        "cmake --build build -j",
+        "ctest --test-dir build --output-on-failure"
+      ]
+    }
+  },
+  {
+    "name": "veiled-php",
+    "language": "PHP",
+    "repo": "veiled-official/veiled-php",
+    "globs": ["composer.json", "src"],
+    "runner": {
+      "serverMode": "env",
+      "commands": [
+        "php tests/ConformanceTest.php"
+      ]
+    }
+  },
+  {
+    "name": "veiled.rb",
+    "language": "Ruby",
+    "repo": "veiled-official/veiled.rb",
+    "globs": ["*.gemspec", "lib"],
+    "runner": {
+      "serverMode": "env",
+      "commands": [
+        "ruby -Ilib test/conformance_test.rb"
+      ]
+    }
+  },
+  {
+    "name": "veiled_ex",
+    "language": "Elixir",
+    "repo": "veiled-official/veiled_ex",
+    "globs": ["mix.exs", "lib"],
+    "runner": {
+      "serverMode": "env",
+      "commands": [
+        "mix compile --warnings-as-errors",
+        "mix test --trace"
+      ]
+    }
+  }
 ]

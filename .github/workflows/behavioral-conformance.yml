@@ -1,0 +1,168 @@
+name: 12-Language Behavioral Conformance
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_ref:
+        description: 'Branch or ref to check out for SDK repos (default: main)'
+        required: false
+        default: 'main'
+  schedule:
+    - cron: '0 6 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'spec/**'
+      - 'runners/**'
+      - 'test/sdk-matrix.json'
+      - 'test/behavioral-contract.json'
+      - '.github/workflows/behavioral-conformance.yml'
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'spec/**'
+      - 'runners/**'
+      - 'test/sdk-matrix.json'
+      - 'test/behavioral-contract.json'
+      - '.github/workflows/behavioral-conformance.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  behavioral-matrix:
+    name: ${{ matrix.language }} (${{ matrix.sdk }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sdk: veiled.js
+            language: JavaScript
+            repo: veiled-official/veiled.js
+          - sdk: veiled.py
+            language: Python
+            repo: veiled-official/veiled.py
+          - sdk: veiled.rs
+            language: Rust
+            repo: veiled-official/veiled.rs
+          - sdk: Veiled.Net
+            language: .NET
+            repo: veiled-official/Veiled.Net
+          - sdk: veiled-java
+            language: Java
+            repo: veiled-official/veiled-java
+          - sdk: veiled.kt
+            language: Kotlin
+            repo: veiled-official/veiled.kt
+          - sdk: veiled.go
+            language: Go
+            repo: veiled-official/veiled.go
+          - sdk: veiled.cpp
+            language: C++
+            repo: veiled-official/veiled.cpp
+          - sdk: veiled.c
+            language: C
+            repo: veiled-official/veiled.c
+          - sdk: veiled-php
+            language: PHP
+            repo: veiled-official/veiled-php
+          - sdk: veiled.rb
+            language: Ruby
+            repo: veiled-official/veiled.rb
+          - sdk: veiled_ex
+            language: Elixir
+            repo: veiled-official/veiled_ex
+
+    steps:
+      - name: Checkout veiled-sdk-conformance (sibling layout)
+        uses: actions/checkout@v4
+        with:
+          path: veiled-sdk-conformance
+
+      - name: Checkout ${{ matrix.repo }} (sibling layout)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repo }}
+          ref: ${{ github.event.inputs.sdk_ref || 'main' }}
+          path: ${{ matrix.sdk }}
+
+      - name: Setup Node.js 22 (Conformance Server & Runner)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Python (uv)
+        if: matrix.sdk == 'veiled.py'
+        uses: astral-sh/setup-uv@v6
+
+      - name: Setup Rust
+        if: matrix.sdk == 'veiled.rs'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup .NET 8
+        if: matrix.sdk == 'Veiled.Net'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Setup Java 21
+        if: matrix.sdk == 'veiled-java' || matrix.sdk == 'veiled.kt'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        if: matrix.sdk == 'veiled.kt'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+
+      - name: Setup Go
+        if: matrix.sdk == 'veiled.go'
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Install C++ / C build dependencies
+        if: matrix.sdk == 'veiled.cpp' || matrix.sdk == 'veiled.c'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++ cmake libcurl4-openssl-dev zlib1g-dev libssl-dev pkg-config
+
+      - name: Setup PHP
+        if: matrix.sdk == 'veiled-php'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, json, sodium, zlib
+
+      - name: Setup Ruby
+        if: matrix.sdk == 'veiled.rb'
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Setup Elixir / OTP
+        if: matrix.sdk == 'veiled_ex'
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: '1.17'
+          otp-version: '27'
+
+      - name: Run ${{ matrix.language }} Behavioral Conformance Suite
+        run: |
+          node veiled-sdk-conformance/runners/run-sdk.mjs \
+            --sdk "${{ matrix.sdk }}" \
+            --sdk-dir "${{ github.workspace }}/${{ matrix.sdk }}" \
+            --report "${{ github.workspace }}/reports/${{ matrix.sdk }}.json"
+
+      - name: Upload Conformance Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conformance-report-${{ matrix.sdk }}
+          path: reports/${{ matrix.sdk }}.json
+          if-no-files-found: ignore

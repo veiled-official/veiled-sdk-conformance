@@ -8,5 +8,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test test/self-test.mjs
-      - run: node --test test/repository-matrix.mjs
+      - name: REST & Conformance Server Self-Test
+        run: node --test test/self-test.mjs
+      - name: Gateway v10 Behavioral Test Suite
+        run: node --test test/gateway-v10.test.mjs
+      - name: OpenAPI 3.1 & Gateway Schema Contract Validation
+        run: node --test test/contract-validation.test.mjs
+      - name: Official SDK Repository Matrix Check
+        run: node --test test/repository-matrix.mjs

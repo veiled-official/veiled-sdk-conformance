@@ -1,29 +1,50 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
+import { pathToFileURL } from 'node:url';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 export function createConformanceServer({ token = '100001.test-secret', port = 0 } = {}) {
   const hits = new Set();
+  const sockets = new Set();
+  const gatewayClients = new Set();
   let rateLimitTripped = false;
   let seq = 0;
 
-  const state = {
-    botUser: { id: '100001', username: 'veiled_test_bot', discriminator: '0', bot: true, avatar: null },
-    guild: { id: '200001', name: 'Conformance Guild', owner_id: '300001', roles: [], channels: [], emojis: [] },
-    channel: { id: '400001', guild_id: '200001', type: 0, name: 'general' },
-    messages: new Map(),
-    commands: new Map(),
-    webhooks: new Map(),
-    soundboard: new Map(),
-    automod: new Map(),
-    stages: new Map(),
-    polls: new Map(),
-    entitlements: new Map(),
-    roleConnectionMeta: [],
-    memberFlags: 0,
-  };
+  function createInitialState() {
+    return {
+      botUser: { id: '100001', username: 'veiled_test_bot', discriminator: '0', bot: true, avatar: null },
+      guild: {
+        id: '200001',
+        name: 'Conformance Guild',
+        owner_id: '300001',
+        permissions: '2147483647',
+        roles: [
+          { id: '200001', name: '@everyone', permissions: '1071698660929', position: 0, color: 0, hoist: false, managed: false, mentionable: false },
+        ],
+        channels: [
+          { id: '400001', guild_id: '200001', type: 0, name: 'general', position: 0 },
+        ],
+        emojis: [],
+      },
+      channel: { id: '400001', guild_id: '200001', type: 0, name: 'general' },
+      messages: new Map(),
+      interactions: new Map(),
+      commands: new Map(),
+      webhooks: new Map(),
+      soundboard: new Map(),
+      automod: new Map(),
+      stages: new Map(),
+      polls: new Map(),
+      entitlements: new Map(),
+      roleConnectionMeta: [],
+      memberFlags: 0,
+      dispatchLog: [],
+    };
+  }
+
+  let state = createInitialState();
 
   function record(scenario) {
     hits.add(scenario);
@@ -60,6 +81,33 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
 
     if (p === '/__conformance/report') {
       return sendJson(res, 200, { scenarios: [...hits].sort(), count: hits.size });
+    }
+    if (p === '/__conformance/reset' && m === 'POST') {
+      hits.clear();
+      rateLimitTripped = false;
+      seq = 0;
+      state = createInitialState();
+      return sendJson(res, 200, { reset: true });
+    }
+    if (p === '/__conformance/dispatch' && m === 'POST') {
+      const dispatchBody = await readBody(req);
+      const eventName = dispatchBody.t || 'MESSAGE_CREATE';
+      const eventData = dispatchBody.d ?? {};
+      seq += 1;
+      const frame = { op: 0, s: seq, t: eventName, d: eventData };
+      state.dispatchLog.push(frame);
+      record('gateway_dispatch');
+      for (const client of gatewayClients) {
+        client.sendGateway(frame);
+      }
+      return sendJson(res, 200, { dispatched: true, s: seq, t: eventName, clients: gatewayClients.size });
+    }
+    if (p === '/__conformance/reconnect' && m === 'POST') {
+      record('gateway_reconnect');
+      for (const client of gatewayClients) {
+        client.sendGateway({ op: 7, d: null, s: null, t: null });
+      }
+      return sendJson(res, 200, { sent: true, clients: gatewayClients.size });
     }
     if (p === '/health') {
       return sendJson(res, 200, { status: 'ok' });
@@ -108,11 +156,57 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
       record('get_guild');
       return sendJson(res, 200, state.guild);
     }
+    if (p === '/api/v10/guilds/200001/roles' && m === 'GET') {
+      record('list_roles');
+      return sendJson(res, 200, state.guild.roles);
+    }
+    if (p === '/api/v10/guilds/200001/roles' && m === 'POST') {
+      const role = {
+        id: String(250000 + state.guild.roles.length + 1),
+        name: body.name ?? 'new role',
+        permissions: String(body.permissions ?? '1071698660929'),
+        position: state.guild.roles.length,
+        color: body.color ?? 0,
+        hoist: Boolean(body.hoist),
+        managed: false,
+        mentionable: Boolean(body.mentionable),
+      };
+      state.guild.roles.push(role);
+      record('create_role');
+      return sendJson(res, 200, role);
+    }
+    if (p === '/api/v10/guilds/200001/channels' && m === 'GET') {
+      record('list_channels');
+      return sendJson(res, 200, state.guild.channels);
+    }
+    if (p === '/api/v10/guilds/200001/channels' && m === 'POST') {
+      const ch = {
+        id: String(400000 + state.guild.channels.length + 1),
+        guild_id: '200001',
+        type: body.type ?? 0,
+        name: body.name ?? 'new-channel',
+        position: state.guild.channels.length,
+      };
+      state.guild.channels.push(ch);
+      record('create_channel');
+      return sendJson(res, 201, ch);
+    }
     if (p === '/api/v10/channels/400001' && m === 'GET') {
       record('get_channel');
       return sendJson(res, 200, state.channel);
     }
 
+    if (p === '/api/v10/channels/400001/messages' && m === 'GET') {
+      let list = [...state.messages.values()].sort((a, b) => BigInt(b.id) > BigInt(a.id) ? 1 : BigInt(b.id) < BigInt(a.id) ? -1 : 0);
+      const before = url.searchParams.get('before');
+      const after = url.searchParams.get('after');
+      const limitParam = url.searchParams.get('limit');
+      if (before) list = list.filter((item) => BigInt(item.id) < BigInt(before));
+      if (after) list = list.filter((item) => BigInt(item.id) > BigInt(after));
+      const limit = limitParam ? Math.max(1, Math.min(100, Number(limitParam))) : 50;
+      record('list_messages');
+      return sendJson(res, 200, list.slice(0, limit));
+    }
     if (p === '/api/v10/channels/400001/messages' && m === 'POST') {
       const id = String(500000 + state.messages.size + 1);
       const msg = {
@@ -135,6 +229,12 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
     const msgMatch = p.match(/^\/api\/v10\/channels\/400001\/messages\/(\d+)$/);
     if (msgMatch) {
       const id = msgMatch[1];
+      if (m === 'GET') {
+        const msg = state.messages.get(id);
+        if (!msg) return sendJson(res, 404, { message: 'Unknown Message', code: 10008 });
+        record('get_message');
+        return sendJson(res, 200, msg);
+      }
       if (m === 'PATCH') {
         const msg = state.messages.get(id) || { id, channel_id: '400001', content: '' };
         Object.assign(msg, body);
@@ -145,6 +245,47 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
       if (m === 'DELETE') {
         state.messages.delete(id);
         record('delete_message');
+        return sendJson(res, 204, null);
+      }
+    }
+
+    const interactionCb = p.match(/^\/api\/v10\/interactions\/(\d+)\/([^/]+)\/callback$/);
+    if (interactionCb && m === 'POST') {
+      const [, interactionId, interactionToken] = interactionCb;
+      const original = {
+        id: String(550000 + state.interactions.size + 1),
+        channel_id: '400001',
+        interaction_id: interactionId,
+        type: body.type ?? 4,
+        content: body.data?.content ?? '',
+        author: state.botUser,
+      };
+      state.interactions.set(interactionToken, original);
+      record('interaction_callback');
+      return sendJson(res, 204, null);
+    }
+    const interactionOrig = p.match(/^\/api\/v10\/webhooks\/100001\/([^/]+)\/messages\/@original$/);
+    if (interactionOrig) {
+      const interactionToken = interactionOrig[1];
+      const existing = state.interactions.get(interactionToken) || {
+        id: '550001',
+        channel_id: '400001',
+        content: '',
+        author: state.botUser,
+      };
+      if (m === 'GET') {
+        record('interaction_get_original');
+        return sendJson(res, 200, existing);
+      }
+      if (m === 'PATCH') {
+        Object.assign(existing, body);
+        state.interactions.set(interactionToken, existing);
+        record('interaction_edit_original');
+        return sendJson(res, 200, existing);
+      }
+      if (m === 'DELETE') {
+        state.interactions.delete(interactionToken);
+        record('interaction_delete_original');
         return sendJson(res, 204, null);
       }
     }
@@ -258,9 +399,15 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
     return sendJson(res, 404, { message: `Unknown route: ${m} ${p}`, code: 0 });
   });
 
+  server.on('connection', (socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+  });
+
   server.on('upgrade', (req, socket) => {
     const key = req.headers['sec-websocket-key'];
     if (!key) { socket.destroy(); return; }
+    sockets.add(socket);
     const url = new URL(req.url || '/', 'http://127.0.0.1');
     const useZlib = url.searchParams.get('compress') === 'zlib-stream';
     const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
@@ -272,7 +419,10 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
     );
 
     const deflater = useZlib ? zlib.createDeflate() : null;
+    let sendChain = Promise.resolve();
+
     function writeWsFrame(opcode, payloadBuf) {
+      if (socket.destroyed || !socket.writable) return;
       const len = payloadBuf.length;
       let header;
       if (len < 126) {
@@ -291,21 +441,43 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
       socket.write(Buffer.concat([header, payloadBuf]));
     }
 
+    function writeWsClose(code, reason = '') {
+      if (socket.destroyed || !socket.writable) return;
+      const reasonBuf = Buffer.from(reason, 'utf8');
+      const payload = Buffer.alloc(2 + reasonBuf.length);
+      payload.writeUInt16BE(code, 0);
+      reasonBuf.copy(payload, 2);
+      writeWsFrame(0x8, payload);
+      socket.end();
+    }
+
     function sendGateway(obj) {
       const json = JSON.stringify(obj);
       if (!deflater) {
         writeWsFrame(0x1, Buffer.from(json, 'utf8'));
         return;
       }
-      const chunks = [];
-      const onData = (c) => chunks.push(c);
-      deflater.on('data', onData);
-      deflater.write(Buffer.from(json, 'utf8'));
-      deflater.flush(zlib.constants.Z_SYNC_FLUSH, () => {
-        deflater.off('data', onData);
-        writeWsFrame(0x2, Buffer.concat(chunks));
-      });
+      // Serialize deflate writes so concurrent frames never interleave chunks
+      // or corrupt the continuous zlib-stream state.
+      sendChain = sendChain.then(() => new Promise((resolve) => {
+        if (socket.destroyed || !socket.writable || deflater.destroyed) {
+          resolve();
+          return;
+        }
+        const chunks = [];
+        const onData = (c) => chunks.push(c);
+        deflater.on('data', onData);
+        deflater.write(Buffer.from(json, 'utf8'));
+        deflater.flush(zlib.constants.Z_SYNC_FLUSH, () => {
+          deflater.off('data', onData);
+          writeWsFrame(0x2, Buffer.concat(chunks));
+          resolve();
+        });
+      }));
     }
+
+    const clientEntry = { socket, sendGateway, writeWsClose };
+    gatewayClients.add(clientEntry);
 
     record(useZlib ? 'gateway_zlib_stream' : 'gateway_json');
     sendGateway({ op: 10, d: { heartbeat_interval: 45000 }, s: null, t: null });
@@ -334,7 +506,15 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
         const payload = Buffer.from(recvBuf.subarray(off, off + len));
         recvBuf = recvBuf.subarray(off + len);
         if (mask) for (let i = 0; i < payload.length; i += 1) payload[i] ^= mask[i & 3];
-        if (opcode === 0x8) { socket.end(); return; }
+        if (opcode === 0x8) {
+          writeWsFrame(0x8, payload.subarray(0, 2));
+          socket.end();
+          return;
+        }
+        if (opcode === 0x9) {
+          writeWsFrame(0xA, payload);
+          continue;
+        }
         if (opcode === 0x1 || opcode === 0x2) {
           let frame;
           try { frame = JSON.parse(payload.toString('utf8')); } catch { continue; }
@@ -342,9 +522,16 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
             record('gateway_heartbeat');
             sendGateway({ op: 11, d: null, s: null, t: null });
           } else if (frame.op === 2) {
+            const rawToken = typeof frame.d?.token === 'string' ? frame.d.token.replace(/^Bot\s+/i, '') : null;
+            if (rawToken !== null && rawToken !== token) {
+              record('gateway_auth_failed');
+              writeWsClose(4004, 'Authentication failed');
+              return;
+            }
             record('gateway_identify');
+            if (typeof frame.d?.intents === 'number') record('gateway_intents');
             seq += 1;
-            sendGateway({
+            const readyFrame = {
               op: 0,
               s: seq,
               t: 'READY',
@@ -356,22 +543,44 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
                 resume_gateway_url: `ws://127.0.0.1:${server.address().port}`,
                 application: { id: '100001', flags: 0 },
               },
-            });
+            };
+            state.dispatchLog.push(readyFrame);
+            sendGateway(readyFrame);
           } else if (frame.op === 6) {
+            const sessionId = frame.d?.session_id;
+            if (sessionId === 'invalid-session' || sessionId === 'invalid-resumable') {
+              record('gateway_invalid_session');
+              sendGateway({ op: 9, d: sessionId === 'invalid-resumable', s: null, t: null });
+              continue;
+            }
             record('gateway_resume');
+            const lastSeq = typeof frame.d?.seq === 'number' ? frame.d.seq : null;
+            if (lastSeq !== null) {
+              for (const missed of state.dispatchLog) {
+                if (missed.s > lastSeq) sendGateway(missed);
+              }
+            }
             seq += 1;
-            sendGateway({ op: 0, s: seq, t: 'RESUMED', d: {} });
+            const resumedFrame = { op: 0, s: seq, t: 'RESUMED', d: {} };
+            state.dispatchLog.push(resumedFrame);
+            sendGateway(resumedFrame);
           } else if (frame.op === 4) {
             record('gateway_voice_state');
           } else if (frame.op === 8) {
             record('gateway_request_members');
             seq += 1;
-            sendGateway({ op: 0, s: seq, t: 'GUILD_MEMBERS_CHUNK', d: { guild_id: '200001', members: [], chunk_index: 0, chunk_count: 1 } });
+            const chunkFrame = { op: 0, s: seq, t: 'GUILD_MEMBERS_CHUNK', d: { guild_id: '200001', members: [], chunk_index: 0, chunk_count: 1 } };
+            state.dispatchLog.push(chunkFrame);
+            sendGateway(chunkFrame);
           }
         }
       }
     });
-    socket.on('close', () => deflater?.destroy());
+    socket.on('close', () => {
+      gatewayClients.delete(clientEntry);
+      sockets.delete(socket);
+      deflater?.destroy();
+    });
   });
 
   return {
@@ -384,16 +593,24 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
         port: addr.port,
         baseUrl: `http://127.0.0.1:${addr.port}/api/v10`,
         gatewayUrl: `ws://127.0.0.1:${addr.port}/?v=10&encoding=json&compress=zlib-stream`,
+        gatewayJsonUrl: `ws://127.0.0.1:${addr.port}/?v=10&encoding=json`,
         reportUrl: `http://127.0.0.1:${addr.port}/__conformance/report`,
+        controlUrl: `http://127.0.0.1:${addr.port}/__conformance`,
       };
     },
     async stop() {
+      for (const socket of sockets) {
+        socket.destroy();
+      }
+      sockets.clear();
+      gatewayClients.clear();
+      server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));
     },
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, '/')}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT || 4910);
   const srv = createConformanceServer({ port });
   const info = await srv.start();
