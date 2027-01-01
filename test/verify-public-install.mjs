@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { validateArtifact } from './verify-registry.mjs';
 
 const run = promisify(execFile);
 const targets = JSON.parse(await fs.readFile(new URL('./registry-targets.json', import.meta.url), 'utf8'));
@@ -13,9 +14,12 @@ const targets = JSON.parse(await fs.readFile(new URL('./registry-targets.json', 
 export async function verifyInstall(target, options = {}) {
   const execute = options.run || run;
   const directory = await fs.mkdtemp(path.join(options.tempRoot || os.tmpdir(), 'veiled-install-'));
-  const invoke = (command, args, extra = {}) => execute(command, args, {
-    cwd: directory, timeout: 300000, maxBuffer: 8 * 1024 * 1024, ...extra
-  });
+  const invoke = (command, args, extra = {}) => {
+    const batch = process.platform === 'win32' && ['code', 'codium', 'mvn', 'composer', 'mix', 'gem'].includes(command);
+    return execute(batch ? 'cmd.exe' : command, batch ? ['/d', '/c', command + '.cmd', ...args] : args, {
+      cwd: directory, timeout: 300000, maxBuffer: 8 * 1024 * 1024, ...extra
+    });
+  };
   const write = (file, content) => fs.writeFile(path.join(directory, file), content);
   try {
     if (target.kind === 'npm') {
@@ -120,6 +124,25 @@ export async function verifyInstall(target, options = {}) {
       await invoke(editor, [...args, '--install-extension', id + '@' + target.version, '--force']);
       const listed = await invoke(editor, [...args, '--list-extensions', '--show-versions']);
       assert.ok(listed.stdout.split(/\r?\n/).some(line => line.toLowerCase() === id + '@' + target.version));
+    } else if (target.kind === 'github' && target.sdk === 'veiled-presence') {
+      const fetcher = options.fetch || fetch;
+      const response = await fetcher('https://api.github.com/repos/veiled-official/veiled-presence/releases/tags/v' + target.version);
+      assert.ok(response.ok, 'GitHub release unavailable');
+      const release = await response.json();
+      assert.equal(release.tag_name, 'v' + target.version);
+      const asset = release.assets.find(item => item.name === 'veiled-presence-' + target.version + '.vsix');
+      assert.ok(asset, 'Missing Presence VSIX');
+      const result = await fetcher(asset.browser_download_url);
+      assert.ok(result.ok, 'VSIX download failed');
+      const bytes = new Uint8Array(await result.arrayBuffer());
+      assert.ok(validateArtifact({ kind: 'vscode', package: 'veiled-official.veiled-presence', version: target.version }, bytes), 'Invalid VSIX');
+      const file = path.join(directory, asset.name);
+      await fs.writeFile(file, bytes);
+      const editor = options.editor || 'code';
+      const args = ['--extensions-dir', path.join(directory, 'extensions'), '--user-data-dir', path.join(directory, 'profile')];
+      await invoke(editor, [...args, '--install-extension', file, '--force']);
+      const listed = await invoke(editor, [...args, '--list-extensions', '--show-versions']);
+      assert.ok(listed.stdout.split(/\r?\n/).some(line => line.toLowerCase() === 'veiled-official.veiled-presence@' + target.version));
     } else if (target.kind === 'github') {
       throw new Error('Unsupported GitHub release artifact ' + target.sdk);
     } else {
