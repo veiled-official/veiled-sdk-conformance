@@ -39,7 +39,10 @@ async function prepare(probe, sdkDir, file, temp) {
     await run('mix', ['hex.build'], { cwd: source, timeout: 180000 });
     const unpack = path.join(temp, 'unpacked');
     await fs.mkdir(unpack);
-    await run('mix', ['hex.package', 'unpack', path.join(source, 'veiled-0.2.0.tar'), '--output', unpack], { cwd: source, timeout: 180000 });
+    const contents = path.join(temp, 'hex-contents');
+    await fs.mkdir(contents);
+    await run('tar', ['-xf', path.join(source, 'veiled-0.2.0.tar'), '-C', contents]);
+    await run('tar', ['-xzf', path.join(contents, 'contents.tar.gz'), '-C', unpack]);
     const project = path.join(temp, 'project');
     await fs.mkdir(project);
     await fs.writeFile(path.join(project, 'mix.exs'), `defmodule Contract.MixProject do
@@ -203,7 +206,7 @@ for (const sdk of matrix.filter((entry) => entry.probe && (!names || names.inclu
         env: {
           ...process.env, SDK_DIR: sdkDir,
           ...(prepared.packageDir ? { SDK_PACKAGE_DIR: prepared.packageDir } : {}),
-          ...(prepared.goProxy ? { GOPROXY: 'file://' + prepared.goProxy, GOSUMDB: 'off',
+          ...(prepared.goProxy ? { GOPROXY: 'file://' + prepared.goProxy, GOSUMDB: 'off', GOFLAGS: '-modcacherw',
             GOMODCACHE: path.join(temp, 'go-mod-cache') } : {}),
           SERVER_URL: `http://127.0.0.1:${port}`,
           ...(probe.prepare === 'dotnet' ? { DOTNET_ROLL_FORWARD: 'Major',
