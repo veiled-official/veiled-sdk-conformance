@@ -8,6 +8,9 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
   const hits = new Set();
   let rateLimitTripped = false;
   let seq = 0;
+  let nextSession = 0;
+  const gatewaySessions = new Map();
+  const gatewaySockets = new Set();
 
   const state = {
     botUser: { id: '100001', username: 'veiled_test_bot', discriminator: '0', bot: true, avatar: null },
@@ -68,6 +71,7 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
     if (p.startsWith('/api/v10/')) {
       const auth = req.headers.authorization || '';
       if (auth !== `Bot ${token}`) {
+        record('unauthorized');
         return sendJson(res, 401, { message: '401: Unauthorized', code: 0 });
       }
       record('auth');
@@ -259,6 +263,8 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
   });
 
   server.on('upgrade', (req, socket) => {
+    gatewaySockets.add(socket);
+    socket.on('close', () => gatewaySockets.delete(socket));
     const key = req.headers['sec-websocket-key'];
     if (!key) { socket.destroy(); return; }
     const url = new URL(req.url || '/', 'http://127.0.0.1');
@@ -273,6 +279,7 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
 
     const deflater = useZlib ? zlib.createDeflate() : null;
     function writeWsFrame(opcode, payloadBuf) {
+      if (socket.destroyed || socket.writableEnded) return;
       const len = payloadBuf.length;
       let header;
       if (len < 126) {
@@ -291,24 +298,46 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
       socket.write(Buffer.concat([header, payloadBuf]));
     }
 
-    function sendGateway(obj) {
-      const json = JSON.stringify(obj);
+    const outgoing = [];
+    let compressing = false;
+    function flushGateway() {
+      if (compressing || !outgoing.length || socket.destroyed) return;
+      const json = outgoing.shift();
       if (!deflater) {
         writeWsFrame(0x1, Buffer.from(json, 'utf8'));
+        flushGateway();
         return;
       }
+      compressing = true;
       const chunks = [];
-      const onData = (c) => chunks.push(c);
-      deflater.on('data', onData);
+      const collect = chunk => chunks.push(chunk);
+      deflater.on('data', collect);
       deflater.write(Buffer.from(json, 'utf8'));
       deflater.flush(zlib.constants.Z_SYNC_FLUSH, () => {
-        deflater.off('data', onData);
-        writeWsFrame(0x2, Buffer.concat(chunks));
+        deflater.off('data', collect);
+        compressing = false;
+        if (!socket.destroyed) writeWsFrame(0x2, Buffer.concat(chunks));
+        flushGateway();
       });
+    }
+    function sendGateway(obj) {
+      outgoing.push(JSON.stringify(obj));
+      flushGateway();
     }
 
     record(useZlib ? 'gateway_zlib_stream' : 'gateway_json');
     sendGateway({ op: 10, d: { heartbeat_interval: 45000 }, s: null, t: null });
+
+    let authenticated = false;
+    let sessionId = null;
+    function closeGateway(code, reason) {
+      const message = Buffer.from(reason, 'utf8');
+      const payload = Buffer.alloc(2 + message.length);
+      payload.writeUInt16BE(code);
+      message.copy(payload, 2);
+      writeWsFrame(0x8, payload);
+      socket.end();
+    }
 
     let recvBuf = Buffer.alloc(0);
     socket.on('data', (chunk) => {
@@ -339,11 +368,23 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
           let frame;
           try { frame = JSON.parse(payload.toString('utf8')); } catch { continue; }
           if (frame.op === 1) {
+            if (frame.d !== null && (!Number.isSafeInteger(frame.d) || frame.d < 0)) {
+              closeGateway(4002, 'Invalid heartbeat sequence'); return;
+            }
             record('gateway_heartbeat');
             sendGateway({ op: 11, d: null, s: null, t: null });
           } else if (frame.op === 2) {
+            if (authenticated) { closeGateway(4005, 'Already authenticated'); return; }
+            if (frame.d?.token !== token) { closeGateway(4004, 'Authentication failed'); return; }
+            if (!Number.isSafeInteger(frame.d?.intents) || frame.d.intents < 0 ||
+                !frame.d.properties || typeof frame.d.properties !== 'object') {
+              closeGateway(4002, 'Invalid identify payload'); return;
+            }
+            authenticated = true;
             record('gateway_identify');
             seq += 1;
+            sessionId = 'conformance-session-' + (++nextSession);
+            gatewaySessions.set(sessionId, seq);
             sendGateway({
               op: 0,
               s: seq,
@@ -352,25 +393,39 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
                 v: 10,
                 user: state.botUser,
                 guilds: [{ id: state.guild.id, unavailable: true }],
-                session_id: 'conformance-session-1',
-                resume_gateway_url: `ws://127.0.0.1:${server.address().port}`,
+                session_id: sessionId,
+                resume_gateway_url: `ws://127.0.0.1:${server.address().port}/?v=10&encoding=json&compress=zlib-stream`,
                 application: { id: '100001', flags: 0 },
               },
             });
           } else if (frame.op === 6) {
+            if (frame.d?.token !== token) { closeGateway(4004, 'Authentication failed'); return; }
+            if (authenticated) { closeGateway(4005, 'Already authenticated'); return; }
+            const previousSequence = gatewaySessions.get(frame.d?.session_id);
+            if (previousSequence === undefined || !Number.isSafeInteger(frame.d?.seq) ||
+                frame.d.seq < 0 || frame.d.seq !== previousSequence) {
+              closeGateway(4007, 'Invalid resume sequence'); return;
+            }
+            authenticated = true;
+            sessionId = frame.d.session_id;
             record('gateway_resume');
             seq += 1;
+            gatewaySessions.set(sessionId, seq);
             sendGateway({ op: 0, s: seq, t: 'RESUMED', d: {} });
           } else if (frame.op === 4) {
+            if (!authenticated) { closeGateway(4003, 'Not authenticated'); return; }
             record('gateway_voice_state');
           } else if (frame.op === 8) {
+            if (!authenticated) { closeGateway(4003, 'Not authenticated'); return; }
             record('gateway_request_members');
             seq += 1;
+            gatewaySessions.set(sessionId, seq);
             sendGateway({ op: 0, s: seq, t: 'GUILD_MEMBERS_CHUNK', d: { guild_id: '200001', members: [], chunk_index: 0, chunk_count: 1 } });
           }
         }
       }
     });
+    socket.on('error', () => socket.destroy());
     socket.on('close', () => deflater?.destroy());
   });
 
@@ -388,6 +443,7 @@ export function createConformanceServer({ token = '100001.test-secret', port = 0
       };
     },
     async stop() {
+      for (const socket of gatewaySockets) socket.destroy();
       await new Promise((resolve) => server.close(resolve));
     },
   };

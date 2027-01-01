@@ -8,5 +8,112 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test test/self-test.mjs
+      - run: node --test test/verify-registry.test.mjs test/check-release-source.test.mjs test/verify-public-install.test.mjs test/release-preflight.test.mjs test/release-plan.test.mjs test/verify-guides.test.mjs test/verify-live-spec.test.mjs
+      - run: node --test test/self-test.mjs test/gateway-contract.test.mjs
+      - run: node test/sdk-pin.mjs
       - run: node --test test/repository-matrix.mjs
+      - run: node --test test/live-sdk-contracts.mjs
+  live-sdk:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [veiled.js, veiled.py, veiled.rs, Veiled.Net, veiled-java, veiled.go, veiled.cpp, veiled.c, veiled-php, veiled.rb, veiled.kt, veiled_ex]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve pinned release commit
+        id: pin
+        env:
+          SDK_NAME: ${{ matrix.sdk }}
+        run: echo "sha=$(node test/sdk-pin.mjs "$SDK_NAME")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: veiled-official/${{ matrix.sdk }}
+          path: sdks/${{ matrix.sdk }}
+          ref: ${{ steps.pin.outputs.sha }}
+      - name: Verify checkout matches pinned commit
+        env:
+          SDK_NAME: ${{ matrix.sdk }}
+        run: node test/sdk-pin.mjs "$SDK_NAME" "$(git -C "sdks/$SDK_NAME" rev-parse HEAD)"
+      - name: Lint pinned SDK workflows
+        env:
+          SDK_NAME: ${{ matrix.sdk }}
+        run: |
+          set -euo pipefail
+          archive=actionlint_1.7.12_linux_amd64.tar.gz
+          curl --fail --silent --show-error --location "https://github.com/rhysd/actionlint/releases/download/v1.7.12/$archive" -o "$RUNNER_TEMP/$archive"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -no-color -shellcheck= -pyflakes= "sdks/$SDK_NAME/.github/workflows/"*.yml
+      - name: Verify release targets match source
+        env:
+          SDK_NAME: ${{ matrix.sdk }}
+        run: node test/check-release-source.mjs "$SDK_NAME" "sdks/$SDK_NAME"
+      - uses: actions/setup-python@v5
+        if: matrix.sdk == 'veiled.py'
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@v5
+        if: matrix.sdk == 'veiled.go'
+        with:
+          go-version: '1.23'
+          cache: false
+      - uses: shivammathur/setup-php@v2
+        if: matrix.sdk == 'veiled-php'
+        with:
+          php-version: '8.3'
+      - uses: ruby/setup-ruby@v1
+        if: matrix.sdk == 'veiled.rb'
+        with:
+          ruby-version: '3.3'
+      - uses: erlef/setup-beam@v1
+        if: matrix.sdk == 'veiled_ex'
+        with:
+          elixir-version: '1.17'
+          otp-version: '27'
+      - uses: actions/setup-java@v4
+        if: matrix.sdk == 'veiled-java' || matrix.sdk == 'veiled.kt'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        if: matrix.sdk == 'veiled.kt'
+        with:
+          gradle-version: '8.14'
+      - uses: actions/setup-dotnet@v4
+        if: matrix.sdk == 'Veiled.Net'
+        with:
+          dotnet-version: '8.0.x'
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.sdk == 'veiled.rs'
+      - name: Install native dependencies
+        if: matrix.sdk == 'veiled.c' || matrix.sdk == 'veiled.cpp'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev libssl-dev zlib1g-dev
+      - name: Build JavaScript SDK
+        if: matrix.sdk == 'veiled.js'
+        working-directory: sdks/veiled.js
+        run: |
+          npm ci
+          npm run build
+          npm pack --pack-destination "$RUNNER_TEMP"
+          npm install --prefix "$RUNNER_TEMP/veiled-npm-probe" "$RUNNER_TEMP"/veiled-org-js-*.tgz
+          echo "SDK_PACKAGE_DIR=$RUNNER_TEMP/veiled-npm-probe/node_modules/@veiled-org/js" >> "$GITHUB_ENV"
+      - name: Install Python SDK
+        if: matrix.sdk == 'veiled.py'
+        working-directory: sdks/veiled.py
+        run: |
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/veiled-wheels" .
+          python -m pip install "$RUNNER_TEMP"/veiled-wheels/*.whl "discord.py==2.6.4"
+      - name: Run live SDK contract
+        env:
+          SDK_ROOT: ${{ github.workspace }}/sdks
+          SDK_NAMES: ${{ matrix.sdk }}
+          REQUIRE_LIVE_SDK: '1'
+          SDK_PACKAGED: '1'
+        run: |
+          sha=$(git -C "sdks/${SDK_NAMES}" rev-parse HEAD)
+          echo "Tested ${SDK_NAMES} at ${sha} against conformance ${GITHUB_SHA}" | tee -a "$GITHUB_STEP_SUMMARY"
+          node --test test/live-sdk-contracts.mjs

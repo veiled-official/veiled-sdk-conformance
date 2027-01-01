@@ -14,14 +14,17 @@ test('all official SDK repositories expose their declared source layout', async 
   try {
     for (const sdk of matrix) {
       const destination = path.join(root, sdk.name);
-      await run('git', ['clone', '--depth', '1', `https://github.com/${sdk.repo}.git`, destination], { timeout: 120000 });
+      await fs.mkdir(destination);
+      await run('git', ['-C', destination, 'init']);
+      await run('git', ['-C', destination, 'fetch', '--depth', '1', `https://github.com/${sdk.repo}.git`, sdk.sha], { timeout: 120000 });
+      await run('git', ['-C', destination, 'checkout', '--detach', 'FETCH_HEAD']);
       const files = new Set(await fs.readdir(destination));
       for (const glob of sdk.globs) {
         const exact = glob.startsWith('*') ? [...files].some((file) => file.endsWith(glob.slice(1))) : files.has(glob);
         assert.equal(exact, true, `${sdk.name} is missing ${glob}`);
       }
       const head = (await run('git', ['-C', destination, 'rev-parse', 'HEAD'])).stdout.trim();
-      assert.match(head, /^[0-9a-f]{40}$/);
+      assert.equal(head, sdk.sha);
     }
   } finally {
     await fs.rm(root, { recursive: true, force: true });
