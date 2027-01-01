@@ -67,3 +67,23 @@ test('gateway rejects invalid credentials, invalid identify and unknown resume',
     await server.stop();
   }
 });
+test('gateway rejects stale resume and duplicate identify', { timeout: 10000 }, async () => {
+  const server = createConformanceServer();
+  const { gatewayUrl } = await server.start();
+  const url = gatewayUrl.replace('&compress=zlib-stream', '');
+  const identify = { token: '100001.test-secret', intents: 1, properties: { os: 'test' } };
+  try {
+    const first = connect(url);
+    await first.next();
+    first.send(2, identify);
+    const ready = await first.next();
+    first.send(2, identify);
+    assert.equal(await first.closed, 4005);
+    const second = connect(url);
+    await second.next();
+    second.send(6, { token: identify.token, session_id: ready.d.session_id, seq: ready.s + 1 });
+    assert.equal(await second.closed, 4007);
+  } finally {
+    await server.stop();
+  }
+});
