@@ -1,4 +1,6 @@
 #include <veiled/veiled.h>
+#include <veiled/gateway.h>
+#include <zlib.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,5 +44,33 @@ int main(void) {
     veiled_response_free(&response);
     veiled_client_destroy(api);
     veiled_global_cleanup();
+    char *identify = veiled_gateway_build_identify("contract-token", 1, "linux", "probe", "probe");
+    char *heartbeat = veiled_gateway_build_heartbeat(42);
+    char *resume = veiled_gateway_build_resume("contract-token", "session", 42);
+    if (!identify || strcmp(identify, "{\"op\":2,\"d\":{\"token\":\"contract-token\",\"intents\":1,\"properties\":{\"os\":\"linux\",\"browser\":\"probe\",\"device\":\"probe\"}}}") || !heartbeat ||
+        strcmp(heartbeat, "{\"op\":1,\"d\":42}") || !resume ||
+        strcmp(resume, "{\"op\":6,\"d\":{\"token\":\"contract-token\",\"session_id\":\"session\",\"seq\":42}}")) return 9;
+    veiled_free(identify);
+    veiled_free(heartbeat);
+    veiled_free(resume);
+    const char *hello = "{\"op\":10,\"d\":{\"heartbeat_interval\":45000}}";
+    unsigned char compressed[256];
+    z_stream stream = {0};
+    if (deflateInit(&stream, Z_DEFAULT_COMPRESSION) != Z_OK) return 10;
+    stream.next_in = (Bytef *)hello;
+    stream.avail_in = (uInt)strlen(hello);
+    stream.next_out = compressed;
+    stream.avail_out = sizeof(compressed);
+    int result = deflate(&stream, Z_SYNC_FLUSH);
+    size_t length = sizeof(compressed) - stream.avail_out;
+    deflateEnd(&stream);
+    if (result != Z_OK) return 11;
+    veiled_zlib_inflater_t *inflater = veiled_zlib_inflater_create();
+    char *decoded = NULL;
+    size_t decoded_len = 0;
+    if (!inflater || veiled_zlib_inflater_push(inflater, compressed, length, &decoded, &decoded_len) != VEILED_OK ||
+        !decoded || decoded_len != strlen(hello) || memcmp(decoded, hello, decoded_len)) return 12;
+    veiled_free(decoded);
+    veiled_zlib_inflater_destroy(inflater);
     return 0;
 }

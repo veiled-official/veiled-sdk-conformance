@@ -108,7 +108,7 @@ for (const sdk of matrix.filter((entry) => entry.probe && (!names || names.inclu
       for (const scenario of ['auth', 'unauthorized', 'get_me', 'create_message', 'edit_message', 'delete_message', 'rate_limit_retry']) {
         assert.ok(server.hits.has(scenario), `${sdk.name} did not exercise ${scenario}`);
       }
-      if (sdk.probe === 'go') {
+      if (['go', 'java', 'dotnet'].includes(sdk.probe)) {
         for (const scenario of ['gateway_zlib_stream', 'gateway_identify', 'gateway_heartbeat', 'gateway_resume']) {
           assert.ok(server.hits.has(scenario), `${sdk.name} did not exercise ${scenario}`);
         }
