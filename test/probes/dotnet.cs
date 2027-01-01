@@ -1,6 +1,11 @@
 using System.Net;
 using System.Text.Json;
 using Veiled.Net;
+using Veiled.Net.DiscordCompat;
+
+using var compat = VeiledDiscordCompat.CreateHandler();
+if (compat.RewriteUri(new Uri("https://discord.com/api/v10/users/@me")).AbsoluteUri !=
+    "https://api.veiled.lol/api/v10/users/@me") throw new Exception("compat URL");
 
 var baseUrl = Environment.GetEnvironmentVariable("SERVER_URL") + "/api/v10";
 using var api = new VeiledRestClient(Environment.GetEnvironmentVariable("BOT_TOKEN")!, baseUrl);

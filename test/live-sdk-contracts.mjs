@@ -162,7 +162,9 @@ set_target_properties(probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${temp.replaceA
       await fs.mkdir(feed);
       await run('dotnet', ['pack', path.join(sdkDir, 'src/Veiled.Net/Veiled.Net.csproj'),
         '-c', 'Release', '-o', feed], { timeout: 180000 });
-      dependency = `<PackageReference Include="Veiled.Net" Version="1.0.0" />`;
+      await run('dotnet', ['pack', path.join(sdkDir, 'compat/Veiled.Net.DiscordCompat/Veiled.Net.DiscordCompat.csproj'),
+        '-c', 'Release', '-o', feed], { timeout: 180000 });
+      dependency = `<PackageReference Include="Veiled.Net" Version="1.0.0" /><PackageReference Include="Veiled.Net.DiscordCompat" Version="1.0.0" />`;
       await fs.writeFile(path.join(temp, 'NuGet.Config'), `<configuration><packageSources><clear /><add key="local" value="${feed.replaceAll('\\', '/').replaceAll('&', '&amp;').replaceAll('"', '&quot;')}" /><add key="nuget" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>`);
     }
     await fs.writeFile(path.join(temp, 'probe.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup>${dependency}</ItemGroup></Project>`);
