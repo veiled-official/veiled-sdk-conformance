@@ -13,3 +13,32 @@ begin
 rescue Veiled::APIError => error
   raise unless error.status == 401
 end
+
+gateway = Veiled::GatewayClient.new(
+  token: ENV.fetch('BOT_TOKEN'),
+  intents: Veiled::GatewayClient::Intents::GUILDS,
+  gateway_url: ENV.fetch('GATEWAY_URL')
+)
+begin
+  gateway.connect!
+  deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 10
+  ready = ack = resumed = false
+  until resumed
+    raise 'gateway timeout' if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+    payload = gateway.step
+    raise 'gateway closed' unless payload
+    if payload['t'] == 'READY'
+      raise 'missing session' unless gateway.session_id
+      ready = true
+      gateway.send_heartbeat
+    elsif payload['op'] == Veiled::GatewayClient::Opcodes::HEARTBEAT_ACK
+      ack = gateway.last_heartbeat_ack
+      gateway.send_resume
+    elsif payload['t'] == 'RESUMED'
+      resumed = true
+    end
+  end
+  raise 'gateway contract incomplete' unless ready && ack && resumed
+ensure
+  gateway.close
+end

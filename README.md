@@ -7,7 +7,7 @@ Shared OpenAPI 3.1 and Gateway v10 specifications and executable SDK smoke contr
 - `spec/gateway-v10.schema.json` — Canonical Raw Gateway v10 opcodes, close codes, intents, and dispatch events.
 - `server/conformance-server.mjs` — Zero-dependency Node 22 REST v10 + Raw Gateway v10 (`json` & `zlib-stream`) conformance server.
 - `test/repository-matrix.mjs` — Verifies all twelve official SDK repositories and their declared source layouts from clean shallow checkouts of the pinned commits.
-- `test/live-sdk-contracts.mjs` and `test/probes/` — Load or compile each SDK and exercise authenticated current-user lookup, message create/edit/delete, 429 retry and unauthorized error handling against a fresh server. The Go probe also checks compressed Gateway identify, heartbeat acknowledgement and resume.
+- `test/live-sdk-contracts.mjs` and `test/probes/` — Load or compile each SDK and exercise authenticated current-user lookup, message create/edit/delete, 429 retry and unauthorized error handling against a fresh server. The Go, PHP, Ruby, Kotlin and Elixir probes also check compressed Gateway identify, heartbeat acknowledgement and resume. The Elixir probe uses JSON with zlib-stream because the local conformance server does not decode ETF frames. These probes exercise resume on the existing socket, not reconnect or durable session recovery.
 
 ## Run
 ```bash

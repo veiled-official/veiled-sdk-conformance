@@ -2,6 +2,7 @@ import lol.veiled.kt.VeiledRestClient
 import lol.veiled.kt.VeiledApiException
 
 fun main() {
+    gatewayContract()
     val base = System.getenv("SERVER_URL") + "/api/v10"
     VeiledRestClient(System.getenv("BOT_TOKEN"), base).use { api ->
         check(api.getCurrentUser()["id"] == "100001")

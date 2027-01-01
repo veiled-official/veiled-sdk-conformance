@@ -6,3 +6,41 @@ api = Veiled.REST.new(System.fetch_env!("BOT_TOKEN"), base_url: System.fetch_env
 {:ok, %{"ok" => true}} = Veiled.REST.request(api, :get, "/test/ratelimit")
 bad = Veiled.REST.new("bad-token", base_url: System.fetch_env!("SERVER_URL") <> "/api/v10")
 {:error, %Veiled.REST.Error{status: 401}} = Veiled.REST.get_current_user(bad)
+
+parent = self()
+token = System.fetch_env!("BOT_TOKEN")
+{:ok, gateway} = Veiled.Gateway.start_link(
+  token: token,
+  intents: Veiled.Intents.guilds(),
+  url: System.fetch_env!("GATEWAY_URL"),
+  encoding: :json,
+  compress: :zlib_stream,
+  on_dispatch: fn event, data -> send(parent, {:dispatch, event, data}) end
+)
+try do
+  receive do
+    {:dispatch, "READY", %{"session_id" => session}} ->
+      :ok = GenServer.call(gateway, {:send_payload, Veiled.Gateway.build_heartbeat(Veiled.Gateway.state(gateway).seq)})
+      deadline = System.monotonic_time(:millisecond) + 10_000
+      wait_ack = fn recur ->
+        if Veiled.Gateway.state(gateway).heartbeat_acks > 0 do
+          :ok
+        else
+          if System.monotonic_time(:millisecond) > deadline, do: raise("heartbeat ACK timeout")
+          Process.sleep(10)
+          recur.(recur)
+        end
+      end
+      :ok = wait_ack.(wait_ack)
+      :ok = Veiled.Gateway.send_resume(gateway, session, Veiled.Gateway.state(gateway).seq)
+    after
+      10_000 -> raise "READY timeout"
+  end
+  receive do
+    {:dispatch, "RESUMED", _} -> :ok
+  after
+    10_000 -> raise "RESUMED timeout"
+  end
+after
+  Veiled.Gateway.close(gateway)
+end
