@@ -3,7 +3,7 @@
   {"name":"veiled.py","repo":"veiled-official/veiled.py","sha":"cdbe2c9ed1b9a3dafec83efd9d53f2da2ce7df29","pr":3,"globs":["pyproject.toml","src"],"probe":"python"},
   {"name":"veiled.rs","repo":"veiled-official/veiled.rs","sha":"3cde867e34848e813b26dd8a978e5bc5f1679eaa","pr":1,"globs":["Cargo.toml","src"],"probe":"rust"},
   {"name":"Veiled.Net","repo":"veiled-official/Veiled.Net","sha":"b8756df9b30b988c4a5983c75de6eee9b6124228","pr":2,"globs":["*.sln","src"],"probe":"dotnet"},
-  {"name":"veiled-java","repo":"veiled-official/veiled-java","sha":"57231ef928619408132e56e4c3c5b6afc4ca7ae3","pr":2,"globs":["pom.xml","src"],"probe":"java"},
+  {"name":"veiled-java","repo":"veiled-official/veiled-java","sha":"414dfb988dcbd98d78f218479f53fa65a287e794","pr":2,"globs":["pom.xml","src"],"probe":"java"},
   {"name":"veiled.go","repo":"veiled-official/veiled.go","sha":"f385a8f09aa2d9585578404992ef3454cdf52629","pr":2,"globs":["go.mod","*.go"],"probe":"go"},
   {"name":"veiled.cpp","repo":"veiled-official/veiled.cpp","sha":"b200a9d6c27ac62ac7fb83d16401d5cbd7eeae46","pr":2,"globs":["CMakeLists.txt","include","src"],"probe":"cpp"},
   {"name":"veiled.c","repo":"veiled-official/veiled.c","sha":"c79a9c2fcd57f2cd70ad935b346bc6da7780a410","pr":1,"globs":["CMakeLists.txt","include","src"],"probe":"c"},
