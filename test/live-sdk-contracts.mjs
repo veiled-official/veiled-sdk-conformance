@@ -29,6 +29,26 @@ const names = process.env.SDK_NAMES?.split(',');
 const required = process.env.REQUIRE_LIVE_SDK === '1';
 
 async function prepare(probe, sdkDir, file, temp) {
+  if (process.env.SDK_PACKAGED === '1' && probe.file === 'elixir.exs') {
+    const source = path.join(temp, 'source');
+    const archive = path.join(temp, 'source.tar');
+    await fs.mkdir(source);
+    await run('git', ['archive', '--format=tar', '-o', archive, 'HEAD'], { cwd: sdkDir });
+    await run('tar', ['-xf', archive, '-C', source]);
+    await run('mix', ['local.hex', '--force'], { cwd: source, timeout: 180000 });
+    await run('mix', ['hex.build'], { cwd: source, timeout: 180000 });
+    const unpack = path.join(temp, 'unpacked');
+    await fs.mkdir(unpack);
+    await run('mix', ['hex.package', 'unpack', path.join(source, 'veiled-0.2.0.tar'), '--output', unpack], { cwd: source, timeout: 180000 });
+    const project = path.join(temp, 'project');
+    await fs.mkdir(project);
+    await fs.writeFile(path.join(project, 'mix.exs'), `defmodule Contract.MixProject do
+  use Mix.Project
+  def project, do: [app: :contract, version: "0.1.0", deps: [{:veiled, path: ${JSON.stringify(unpack.replaceAll('\\', '/'))}}]]
+end
+`);
+    return { executable: 'mix', args: ['run', '--no-start', file], workingDir: project };
+  }
   if (process.env.SDK_PACKAGED === '1' && probe.file === 'ruby.rb') {
     const gems = path.join(temp, 'gems');
     await fs.mkdir(gems);
@@ -177,7 +197,7 @@ for (const sdk of matrix.filter((entry) => entry.probe && (!names || names.inclu
       const args = Array.isArray(prepared) ? prepared : prepared.args;
       const shellCommand = process.platform === 'win32' && /\.bat$/i.test(command);
       await run(shellCommand ? 'cmd.exe' : command, shellCommand ? ['/d', '/c', command, ...args] : args, {
-        cwd: sdkDir,
+        cwd: prepared.workingDir || sdkDir,
         timeout: 600000,
         maxBuffer: 4 * 1024 * 1024,
         env: {
